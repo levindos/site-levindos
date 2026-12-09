@@ -3,6 +3,6 @@ import { defineConfig } from 'astro/config';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
-  site: 'https://levindos.pages.dev',
+  site: 'https://levindos.levindos.workers.dev',
   vite: { plugins: [tailwindcss()] },
 });
