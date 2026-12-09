@@ -1,6 +1,6 @@
 # Site Levindos
 
-Site pessoal feito com [Astro](https://astro.build) + [Tailwind CSS](https://tailwindcss.com), publicado no Cloudflare Pages.
+Site pessoal feito com [Astro](https://astro.build) + [Tailwind CSS](https://tailwindcss.com), publicado no Cloudflare.
 
 ## Como está organizado
 
@@ -31,5 +31,5 @@ public/                   ← imagens e ícones
 
 ## Publicação
 
-O Cloudflare Pages está ligado a este repositório: cada alteração no ramo `main` publica o site automaticamente.
-Definições: comando de compilação `npm run build`, pasta de saída `dist`.
+O Cloudflare (Workers com ficheiros estáticos) está ligado a este repositório: cada alteração no ramo `main` publica o site automaticamente.
+Definições: build `npm run build`, deploy `npx wrangler deploy`. A configuração está em `wrangler.jsonc` (o nome do projeto tem de ser `levindos`).
