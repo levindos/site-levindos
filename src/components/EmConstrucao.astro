@@ -1,0 +1,15 @@
+---
+// Página provisória para um tema que ainda não foi construído.
+import Base from '../layouts/Base.astro';
+import { getTema } from '../data/temas';
+interface Props { slug: string; }
+const tema = getTema(Astro.props.slug);
+---
+<Base titulo={tema.titulo} descricao={tema.descricao}>
+  <h1 class="text-3xl font-bold">{tema.icone} {tema.titulo}</h1>
+  <p class="mt-2 text-slate-400">{tema.descricao}</p>
+  <div class="mt-8 rounded-2xl border border-dashed border-slate-700 p-8 text-center text-slate-400">
+    🚧 Módulo em construção. Volta em breve.
+  </div>
+  <a href="/" class="mt-6 inline-block text-sky-400 hover:underline">← Voltar ao início</a>
+</Base>

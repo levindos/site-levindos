@@ -1,0 +1,35 @@
+# Site Levindos
+
+Site pessoal feito com [Astro](https://astro.build) + [Tailwind CSS](https://tailwindcss.com), publicado no Cloudflare Pages.
+
+## Como está organizado
+
+```
+src/
+├─ data/temas.ts          ← lista de temas (menu e página inicial leem daqui)
+├─ layouts/Base.astro     ← esqueleto comum: cabeçalho, menu, rodapé
+├─ components/            ← peças partilhadas
+├─ pages/
+│  ├─ index.astro         ← página inicial
+│  └─ <tema>/             ← um módulo por tema; mexer num não afeta os outros
+└─ styles/global.css
+public/                   ← imagens e ícones
+```
+
+## Acrescentar um tema novo
+
+1. Adicionar uma linha em `src/data/temas.ts`.
+2. Criar a pasta `src/pages/<slug>/` com um `index.astro`.
+
+## Comandos
+
+| Comando           | O que faz                                  |
+|-------------------|--------------------------------------------|
+| `npm install`     | Instala as dependências                    |
+| `npm run dev`     | Site local em `http://localhost:4321`      |
+| `npm run build`   | Gera o site final em `dist/`               |
+
+## Publicação
+
+O Cloudflare Pages está ligado a este repositório: cada alteração no ramo `main` publica o site automaticamente.
+Definições: comando de compilação `npm run build`, pasta de saída `dist`.

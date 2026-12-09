@@ -1,0 +1,54 @@
+---
+// Esqueleto comum a todas as páginas: cabeçalho, menu e rodapé.
+// Mudar aqui muda o site inteiro, por isso mexemos aqui raramente.
+import '../styles/global.css';
+import { temas } from '../data/temas';
+
+interface Props { titulo?: string; descricao?: string; }
+const { titulo, descricao = 'O site pessoal do Levindo.' } = Astro.props;
+const tituloCompleto = titulo ? `${titulo} · Levindos` : 'Levindos';
+const atual = Astro.url.pathname.split('/')[1];
+---
+<!doctype html>
+<html lang="pt-PT">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={descricao} />
+    <meta name="theme-color" content="#0f172a" />
+    <meta property="og:title" content={tituloCompleto} />
+    <meta property="og:description" content={descricao} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>{tituloCompleto}</title>
+  </head>
+  <body class="min-h-dvh bg-slate-950 text-slate-100 antialiased flex flex-col">
+    <header class="sticky top-0 z-10 border-b border-slate-800 bg-slate-950/90 backdrop-blur">
+      <div class="mx-auto max-w-6xl px-4 h-14 flex items-center justify-between">
+        <a href="/" class="font-bold text-lg tracking-tight">🛰️ Levindos</a>
+        <details class="relative lg:hidden">
+          <summary class="list-none cursor-pointer rounded-lg px-3 py-2 hover:bg-slate-800" aria-label="Menu">☰</summary>
+          <nav class="absolute right-0 mt-2 w-56 rounded-xl border border-slate-800 bg-slate-900 p-2 shadow-xl">
+            {temas.map((t) => (
+              <a href={`/${t.slug}/`} class:list={['block rounded-lg px-3 py-2 hover:bg-slate-800', atual === t.slug && 'bg-slate-800']}>
+                {t.icone} {t.titulo}
+              </a>
+            ))}
+          </nav>
+        </details>
+        <nav class="hidden lg:flex gap-1 text-sm">
+          {temas.map((t) => (
+            <a href={`/${t.slug}/`} class:list={['whitespace-nowrap rounded-lg px-2 py-1 hover:bg-slate-800', atual === t.slug && 'bg-slate-800']} title={t.titulo}>
+              {t.icone}<span class="sr-only xl:not-sr-only xl:ml-1">{t.titulo}</span>
+            </a>
+          ))}
+        </nav>
+      </div>
+    </header>
+    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
+      <slot />
+    </main>
+    <footer class="border-t border-slate-800 py-6 text-center text-sm text-slate-500">
+      Levindos · site pessoal
+    </footer>
+  </body>
+</html>
