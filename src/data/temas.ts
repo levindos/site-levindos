@@ -17,8 +17,6 @@ export const temas: Tema[] = [
   { slug: 'aviacao',        titulo: 'Aviação',         descricao: 'Tráfego aéreo em tempo real e glossário.',          icone: '✈️', estado: 'em-breve' },
   { slug: 'espaco',         titulo: 'Espaço',          descricao: 'Lançamentos, ISS e clima espacial.',                icone: '🚀', estado: 'em-breve' },
   { slug: 'radio',          titulo: 'Rádio VHF/UHF',   descricao: 'Frequências, bandas e repetidores.',                icone: '📻', estado: 'em-breve' },
-  { slug: 'mapa-astral',    titulo: 'Mapa Astral',     descricao: 'Carta natal e posições planetárias.',               icone: '✨', estado: 'em-breve' },
-  { slug: 'notas',          titulo: 'Notas',           descricao: 'Guias, links e informação útil.',                   icone: '📚', estado: 'em-breve' },
 ];
 
 export const getTema = (slug: string) => temas.find((t) => t.slug === slug)!;
