@@ -134,7 +134,7 @@ function atraso(icao: string) {
                       </dl>
                     ) : <p class={nota}>O Eurocontrol não publica este valor para aqui.</p>}
                   </div>
-                  <p class="text-xs text-slate-500">Pistas e frequências: {x.fonte === 'AIP' ? 'AIP da NAV Portugal' : 'OurAirports, não confirmadas na AIP'}{x.icao === 'LPMA' && '; comprimento da pista: OurAirports'}.</p>
+                  <p class="text-xs text-slate-500">Pistas e frequências: {x.fonte === 'AIP' ? 'publicação oficial da NAV Portugal' : 'OurAirports, não confirmadas na publicação oficial'}{x.icao === 'LPMA' && '; comprimento da pista: OurAirports'}.</p>
                 </div>
               </div>
             </details>

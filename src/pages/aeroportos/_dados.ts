@@ -1,5 +1,5 @@
 // Fichas dos aeroportos e aeródromos com código ICAO.
-// fonte 'AIP': publicação oficial da NAV Portugal (ais.nav.pt), consultada em dezembro de 2026.
+// fonte 'AIP': AIP da NAV Portugal (ais.nav.pt), ou o manual VFR no caso de Portimão; consultados em dezembro de 2026.
 // fonte 'OA': ourairports.com, base de dados colaborativa, para os que não estão na AIP.
 
 export type Regiao = 'Continente' | 'Açores' | 'Madeira';
