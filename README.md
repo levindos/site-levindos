@@ -13,7 +13,6 @@ src/
 │  ├─ index.astro         ← página inicial
 │  └─ <tema>/             ← um módulo por tema; mexer num não afeta os outros
 └─ styles/global.css
-worker/index.js           ← intermediário para fontes que o browser não pode pedir (/api/*)
 public/                   ← imagens e ícones
 ```
 
@@ -29,7 +28,6 @@ public/                   ← imagens e ícones
 | `npm install`     | Instala as dependências                    |
 | `npm run dev`     | Site local em `http://localhost:4321`      |
 | `npm run build`   | Gera o site final em `dist/`               |
-| `npx wrangler dev` | Serve `dist/` com o worker (avisos e radar), depois do build |
 
 ## Publicação
 

@@ -3,7 +3,7 @@
 //   _dados.ts   → locais mostrados, textos e cores
 //   _painel.ts  → vai buscar os dados e desenha a página (corre no browser)
 //   _mapa.json  → contornos do mapa do radar (Natural Earth)
-// Os avisos do IPMA e a lista de imagens do radar passam pelo worker/index.js.
+// As três fontes (Open-Meteo, IPMA e RainViewer) aceitam pedidos diretos do browser.
 import Base from '../../layouts/Base.astro';
 import { getTema } from '../../data/temas';
 import { LOCAIS, REGIOES } from './_dados';

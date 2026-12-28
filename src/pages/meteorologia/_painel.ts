@@ -49,6 +49,7 @@ async function pedir(url: string) {
   } catch {
     throw new Error('a fonte não respondeu');
   }
+  if (r.status === 429) throw new Error('limite de pedidos atingido');
   if (!r.ok) throw new Error(`erro ${r.status}`);
   try { return await r.json(); } catch { throw new Error('resposta inválida'); }
 }
@@ -96,7 +97,7 @@ async function obterTempo() {
 }
 
 async function obterAvisos() {
-  const j = await pedir('/api/meteo/avisos');
+  const j = await pedir('https://api.ipma.pt/open-data/forecast/warnings/warnings_www.json');
   if (!Array.isArray(j)) throw new Error('resposta inválida');
   const porArea: Record<string, Aviso[]> = {};
   for (const w of j) {
@@ -151,7 +152,7 @@ function janela(a: Aviso) {
 }
 
 async function obterRadar() {
-  const j = await pedir('/api/meteo/radar');
+  const j = await pedir('https://api.rainviewer.com/public/weather-maps.json');
   const u = j?.radar?.past?.at(-1);
   if (!u?.path) throw new Error('sem imagens');
   estado.radar = { host: j.host, path: u.path, time: u.time * 1000 };
