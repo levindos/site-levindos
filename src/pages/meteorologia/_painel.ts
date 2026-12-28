@@ -1,19 +1,34 @@
 // Painel de meteorologia: vai buscar os dados, guarda-os no browser e desenha a página.
 import { AVISO_CORES, CONDICOES, LOCAIS, REGIOES, type Local, type Nivel } from './_dados';
+import { astros } from './_astros';
 import mapa from './_mapa.json';
+import { sitioAtual, type Sitio } from './_sitio';
 
 const MIN = 60_000;
 const HORA = 60 * MIN;
 const URL_TEMPO =
   'https://api.open-meteo.com/v1/forecast' +
   `?latitude=${LOCAIS.map((l) => l.lat).join(',')}&longitude=${LOCAIS.map((l) => l.lon).join(',')}` +
-  '&current=temperature_2m,weather_code,is_day,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl' +
+  '&current=temperature_2m,weather_code,is_day,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m' +
   '&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto&forecast_days=2';
+/** Pedido mais completo, só para o quadro «Tempo agora». As coordenadas vão arredondadas a cerca de 1 km. */
+const urlDetalhe = (s: Sitio) =>
+  `https://api.open-meteo.com/v1/forecast?latitude=${s.lat.toFixed(2)}&longitude=${s.lon.toFixed(2)}` +
+  '&current=temperature_2m,apparent_temperature,relative_humidity_2m,pressure_msl,weather_code,is_day,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m' +
+  '&hourly=relative_humidity_2m,pressure_msl,dew_point_2m,visibility,uv_index,precipitation_probability' +
+  '&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto&forecast_days=1';
 
 type N = number | null;
 interface Tempo {
-  temp: N; codigo: N; dia: boolean; chuva: N; vento: N; dir: N; rajadas: N; pressao: N;
+  temp: N; codigo: N; dia: boolean; chuva: N; vento: N; dir: N; rajadas: N;
   max: [N, N]; min: [N, N]; chuvaDia: [N, N];      // [hoje, amanhã]
+}
+interface Extremos { agora: N; max: N; min: N }
+interface Detalhe {
+  sitio: Sitio; hora: number; fuso: string;
+  temp: N; sensacao: N; codigo: N; dia: boolean; max: N; min: N;
+  chuva: N; chuvaDia: N; vento: N; dir: N; rajadas: N; condensacao: N; visibilidade: N;
+  humidade: Extremos; pressao: Extremos; uv: Extremos; probabilidade: Extremos;
 }
 interface Aviso { nivel: Nivel; tipo: string; inicio: number; fim: number; texto: string }
 interface Guardado<T> { hora: number; dados: T }
@@ -23,7 +38,9 @@ const estado = {
   avisos: null as Guardado<Record<string, Aviso[]>> | null,
   radar: null as { host: string; path: string; time: number } | null,
   erro: {} as Record<string, string | null>,
-  local: LOCAIS.find((l) => l.nome === ler<string>('local')) ?? LOCAIS.find((l) => l.nome === 'Lisboa')!,
+  detalhe: null as Detalhe | null,
+  local: null as Sitio | null,      // null enquanto se espera pela localização
+  nota: '',                         // porque é que não se está a usar a localização atual
 };
 if (estado.tempo?.dados?.length !== LOCAIS.length) estado.tempo = null;   // a lista de locais mudou
 
@@ -55,13 +72,14 @@ async function pedir(url: string) {
 }
 
 // ── horas: sempre as de Lisboa, mesmo que a página seja vista noutro fuso ──
-const formatoLisboa = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Europe/Lisbon', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric',
+const formato = (timeZone: string) => new Intl.DateTimeFormat('en-GB', {
+  timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric',
   hour: 'numeric', minute: 'numeric', second: 'numeric',
 });
-/** Data cujos campos UTC são os do relógio de Lisboa. Serve só para mostrar e comparar dias. */
-function lisboa(ms: number) {
-  const p = Object.fromEntries(formatoLisboa.formatToParts(ms).map((x) => [x.type, Number(x.value)]));
+const formatoLisboa = formato('Europe/Lisbon');
+/** Data cujos campos UTC são os do relógio de Lisboa (ou do fuso dado). Serve só para mostrar e comparar dias. */
+function lisboa(ms: number, f = formatoLisboa) {
+  const p = Object.fromEntries(f.formatToParts(ms).map((x) => [x.type, Number(x.value)]));
   return new Date(Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second));
 }
 const hhmm = (ms: number) => { const d = lisboa(ms); return `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`; };
@@ -88,12 +106,47 @@ async function obterTempo() {
     return {
       temp: valor(c.temperature_2m), codigo: valor(c.weather_code), dia: c.is_day !== 0,
       chuva: valor(c.precipitation), vento: valor(c.wind_speed_10m), dir: valor(c.wind_direction_10m),
-      rajadas: valor(c.wind_gusts_10m), pressao: valor(c.pressure_msl),
+      rajadas: valor(c.wind_gusts_10m),
       max: dois('temperature_2m_max'), min: dois('temperature_2m_min'), chuvaDia: dois('precipitation_sum'),
     };
   });
   estado.tempo = { hora: Date.now(), dados };
   gravar('tempo', estado.tempo);
+}
+
+async function obterDetalhe() {
+  for (;;) {
+    const s = estado.local;
+    if (!s) return;
+    let j;
+    try {
+      j = await pedir(urlDetalhe(s));
+    } catch (e) {
+      if (s !== estado.local) continue;      // mudou de cidade entretanto: pede a nova
+      throw e;
+    }
+    if (s !== estado.local) continue;
+    const c = j?.current, h = j?.hourly ?? {}, d = j?.daily ?? {};
+    if (valor(c?.temperature_2m) === null) throw new Error('resposta sem dados');
+    const i = (h.time ?? []).findIndex((t: string) => t.slice(0, 13) === String(c.time).slice(0, 13));
+    const extremos = (k: string, agora?: unknown): Extremos => {
+      const v = ((h[k] ?? []) as unknown[]).map(valor).filter((x) => x !== null);
+      const a = agora === undefined ? valor(h[k]?.[i]) : valor(agora);
+      if (a !== null) v.push(a);      // o valor atual pode passar os das horas certas
+      return { agora: a, max: v.length ? Math.max(...v) : null, min: v.length ? Math.min(...v) : null };
+    };
+    estado.detalhe = {
+      sitio: s, hora: Date.now(), fuso: j.timezone ?? 'Europe/Lisbon',
+      temp: valor(c.temperature_2m), sensacao: valor(c.apparent_temperature), codigo: valor(c.weather_code), dia: c.is_day !== 0,
+      max: valor(d.temperature_2m_max?.[0]), min: valor(d.temperature_2m_min?.[0]),
+      chuva: valor(c.precipitation), chuvaDia: valor(d.precipitation_sum?.[0]),
+      vento: valor(c.wind_speed_10m), dir: valor(c.wind_direction_10m), rajadas: valor(c.wind_gusts_10m),
+      condensacao: valor(h.dew_point_2m?.[i]), visibilidade: valor(h.visibility?.[i]),
+      humidade: extremos('relative_humidity_2m', c.relative_humidity_2m ?? null), pressao: extremos('pressure_msl', c.pressure_msl ?? null),
+      uv: extremos('uv_index'), probabilidade: extremos('precipitation_probability'),
+    };
+    return;
+  }
 }
 
 async function obterAvisos() {
@@ -129,10 +182,10 @@ function juntar(lista: Aviso[]) {
 }
 
 /** Avisos em vigor ou que começam até ao fim de amanhã; null se ainda não há dados. */
-function avisosDe(l: Local): Aviso[] | null {
+function avisosDe(l: Sitio): Aviso[] | null {
   if (!estado.avisos) return null;
   const agora = Date.now(), hoje = diaDe(agora);
-  return (estado.avisos.dados[l.area] ?? []).filter((a) => a.fim > agora && diaDe(a.inicio) - hoje < 2);
+  return (estado.avisos.dados[l.area ?? ''] ?? []).filter((a) => a.fim > agora && diaDe(a.inicio) - hoje < 2);
 }
 const diaDe = (ms: number) => Math.floor(lisboa(ms).getTime() / (24 * HORA));
 
@@ -173,32 +226,67 @@ function desenharRelogio() {
   $('hora').textContent = [d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()].map(p2).join(':');
 }
 
+const nivelUV = (v: number) => v < 3 ? 'baixo' : v < 6 ? 'moderado' : v < 8 ? 'elevado' : v < 11 ? 'muito elevado' : 'extremo';
+
+/** Os mosaicos do quadro: [nome, valor, linha de baixo]. */
+function mosaicosTempo(t: Detalhe): [string, string, string][] {
+  const f = formato(t.fuso), agora = Date.now(), aqui = lisboa(agora, f), dia = Math.floor(+aqui / (24 * HORA));
+  // meia-noite no fuso do local, acertada se a hora mudar nesse dia
+  let inicio = agora - (+aqui % (24 * HORA)) - (agora % 1000);
+  inicio += dia * 24 * HORA - +lisboa(inicio, f);
+  const a = astros(t.sitio.lat, t.sitio.lon, inicio, agora);
+  const hora = (ms: number | null) => {
+    if (ms === null) return '—';
+    const d = lisboa(ms, f);
+    return `${Math.floor(+d / (24 * HORA)) > dia ? 'amanhã ' : ''}${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`;
+  };
+  const com = (v: N, unidade: string, casas = 0) => (v === null ? '—' : `${num(v, casas)}${unidade}`);
+  const limites = (e: Extremos, u: string) => (e.max === null || e.min === null ? '' : `máx. ${num(e.max)}${u} · mín. ${num(e.min)}${u}`);
+  const vis = t.visibilidade;
+  return [
+    ['Sensação térmica', com(t.sensacao, '°'), ''],
+    ['Humidade', com(t.humidade.agora, '%'), limites(t.humidade, '%')],
+    ['Ponto de condensação', com(t.condensacao, '°'), ''],
+    ['Probabilidade de chuva', com(t.probabilidade.agora, '%'), t.probabilidade.max === null ? '' : `máx. do dia ${num(t.probabilidade.max)}%`],
+    ['Precipitação do dia', com(t.chuvaDia, ' mm', 1), `agora ${com(t.chuva, ' mm', 1)}`],
+    ['Vento', `${t.dir === null || !t.vento ? '' : `<span class="text-sky-300">${paraOnde(t.dir)}</span> `}${com(t.vento, ' km/h')}`,
+      `${t.dir === null || !t.vento ? '' : `de ${deOnde(t.dir)} · `}rajadas ${com(t.rajadas, '')}`],
+    ['Pressão', com(t.pressao.agora, ' hPa'), limites(t.pressao, '')],
+    ['Visibilidade', vis === null ? '—' : vis < 1000 ? `${num(vis)} m` : `${num(vis / 1000, vis < 10_000 ? 1 : 0)} km`, ''],
+    ['Índice UV', com(t.uv.agora, ''), t.uv.agora === null ? '' : `${nivelUV(Math.round(t.uv.agora))} · máx. ${com(t.uv.max, '')}`],
+    ['Sol', `<span class="text-amber-300">↑</span> ${hora(a.sol.nasce)}`, `<span class="text-amber-300">↓</span> ${hora(a.sol.poe)}`],
+    ['Lua', `<span class="text-slate-300">↑</span> ${hora(a.lua.nasce)}`, `<span class="text-slate-300">↓</span> ${hora(a.lua.poe)}`],
+    ['Fase da lua', `${a.fase.simbolo} ${num(a.fase.iluminada * 100)}%`, a.fase.nome],
+  ];
+}
+
 function desenharTempo() {
-  const l = estado.local, t = estado.tempo?.dados[LOCAIS.indexOf(l)];
-  $<HTMLSelectElement>('escolha').value = l.nome;
-  let h = '';
+  const l = estado.local, t = estado.detalhe, erro = estado.erro.detalhe;
+  if (!l) {
+    $('tempo').innerHTML = '<p class="text-slate-400">À procura da tua localização… Se o browser perguntar, autoriza o acesso, ou escolhe uma cidade.</p>';
+    return;
+  }
+  let h = estado.nota ? `<p class="mb-3 text-sm text-orange-300">${esc(estado.nota)}</p>` : '';
+  if (!LOCAIS.includes(l as Local)) h += `<p class="mb-3 text-sm text-slate-400">📍 ${esc(l.nome)}</p>`;
   if (!t) {
-    h = `<p class="text-slate-400">${estado.erro.tempo ? `Tempo indisponível (${esc(estado.erro.tempo)}).` : 'A obter o tempo…'}</p>`;
+    h += `<p class="text-slate-400">${erro ? `Tempo indisponível (${esc(erro)}). Volta a tentar dentro de 1 minuto.` : 'A obter o tempo…'}</p>`;
   } else {
     const c = condicao(t.codigo, t.dia);
-    const linha = (nome: string, v: string) => `<dt class="text-slate-400">${nome}</dt><dd>${v}</dd>`;
-    h = `<div class="flex items-center gap-4">
+    h += `<div class="flex items-center gap-4">
         <span class="text-5xl leading-none" style="color:${c.cor}" aria-hidden="true">${c.simbolo}</span>
-        <span class="text-6xl font-light leading-none">${t.temp === null ? '—' : `${num(t.temp)}°`}</span>
-        <div><div class="text-lg">${c.texto}</div><div class="text-slate-400">${maxMin(t, 0)}</div></div>
+        <span class="text-6xl font-light leading-none">${num(t.temp!)}°</span>
+        <div><div class="text-lg">${c.texto}</div><div class="text-slate-400">${parMaxMin(t.max, t.min)}</div></div>
       </div>
-      <dl class="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">`;
-    if (t.chuva !== null) h += linha('Precipitação', `agora ${num(t.chuva, 1)} mm${t.chuvaDia[0] === null ? '' : ` · hoje ${num(t.chuvaDia[0], 1)} mm`}`);
-    if (t.vento !== null) {
-      h += linha('Vento', `${t.dir === null ? '' : `<span class="text-sky-300">${paraOnde(t.dir)}</span> de ${deOnde(t.dir)}, `}${num(t.vento)} km/h` +
-        (t.rajadas === null ? '' : ` <span class="text-slate-400">· rajadas ${num(t.rajadas)} km/h</span>`));
-    }
-    if (t.pressao !== null) h += linha('Pressão', `${num(t.pressao)} hPa`);
-    h += '</dl>';
+      <dl class="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-3">${mosaicosTempo(t).map(([nome, v, sub]) =>
+        `<div class="rounded-lg bg-slate-950/60 px-3 py-2"><dt class="text-xs text-slate-400">${nome}</dt>
+          <dd><span class="block text-lg tabular-nums">${v}</span><span class="block text-xs text-slate-400 tabular-nums">${sub}</span></dd></div>`).join('')}</dl>
+      <p class="mt-2 text-xs text-slate-500">${erro ? 'Falhou, dados das' : 'Atualizado às'} ${hhmm(t.hora)}${
+        t.fuso === 'Europe/Lisbon' ? '' : '. Sol e lua na hora local'}</p>`;
   }
   const av = avisosDe(l);
   h += '<h3 class="mt-5 text-sm font-semibold text-slate-300">Avisos do IPMA</h3>';
-  if (!av) h += `<p class="mt-1 text-slate-400">${estado.erro.avisos ? `Avisos indisponíveis (${esc(estado.erro.avisos)}).` : 'A obter os avisos…'}</p>`;
+  if (!l.area) h += '<p class="mt-1 text-slate-400">O IPMA só tem avisos para Portugal.</p>';
+  else if (!av) h += `<p class="mt-1 text-slate-400">${estado.erro.avisos ? `Avisos indisponíveis (${esc(estado.erro.avisos)}).` : 'A obter os avisos…'}</p>`;
   else if (!av.length) h += '<p class="mt-1 text-slate-400">Sem avisos até amanhã.</p>';
   else {
     h += av.map((a) => {
@@ -210,8 +298,8 @@ function desenharTempo() {
   $('tempo').innerHTML = h;
 }
 
-const maxMin = (t: Tempo, dia: 0 | 1) => t.max[dia] === null || t.min[dia] === null ? vazio
-  : `<span class="font-semibold text-orange-300">${num(t.max[dia]!)}°</span> / <span class="font-semibold text-sky-300">${num(t.min[dia]!)}°</span>`;
+const parMaxMin = (max: N, min: N) => max === null || min === null ? vazio
+  : `<span class="font-semibold text-orange-300">${num(max)}°</span> / <span class="font-semibold text-sky-300">${num(min)}°</span>`;
 
 const etiqueta = (fundo: string, letra: string, texto: string, extra = '') =>
   `<span class="inline-block rounded px-1.5 font-semibold ${extra}" style="background:${fundo};color:${letra}">${texto}</span>`;
@@ -271,7 +359,7 @@ function desenharLista() {
         <td class="${td}">${t.vento === null ? vazio : vento(t.vento, `${t.dir !== null && t.vento >= 1 ? `${paraOnde(t.dir)} ` : ''}${num(t.vento)} km/h`)}</td>
         <td class="${td}">${t.rajadas === null ? vazio : `<span class="${t.rajadas >= 70 ? 'font-bold text-orange-300' : ''}">${num(t.rajadas)} km/h</span>`}</td>
         <td class="${td}">${t.chuvaDia[1] === null ? vazio : `<span class="${t.chuvaDia[1] > 0 ? 'font-semibold text-sky-300' : 'text-slate-400'}">${num(t.chuvaDia[1], 1)} mm</span>`}</td>
-        <td class="${td}">${maxMin(t, 1)}</td>
+        <td class="${td}">${parMaxMin(t.max[1], t.min[1])}</td>
         <td class="hidden whitespace-normal px-2 md:table-cell">${av === null ? vazio : etiquetas || '<span class="text-sm text-slate-500">sem avisos</span>'}</td></tr>`;
       // no telemóvel os avisos vão numa linha própria, para não ficarem escondidos à direita
       if (etiquetas) h += `<tr class="md:hidden"><td colspan="8" class="pb-1.5"><div class="sticky left-0 w-[calc(100vw-4rem)] whitespace-normal px-1">${etiquetas}</div></td></tr>`;
@@ -332,16 +420,17 @@ function desenharRadar() {
 
   let cidades = '';
   const ocupado: number[][] = [];
-  const ordem = [estado.local, ...LOCAIS.filter((l) => l !== estado.local)];      // a escolhida tem sempre lugar
+  const ordem: Sitio[] = [...(estado.local ? [estado.local] : []), ...LOCAIS.filter((l) => l !== estado.local)];      // a escolhida tem sempre lugar
   for (const l of ordem) {
     if (l.regiao !== 'Continente') continue;
-    const [x, y] = px(l.lat, l.lon), larg = l.nome.length * 6.2 + 8, escolhida = l === estado.local;
+    const escolhida = l === estado.local, nome = LOCAIS.includes(l as Local) ? l.nome : 'Aqui';
+    const [x, y] = px(l.lat, l.lon), larg = nome.length * 6.2 + 8;
     const esq = x + larg + 10 > w ? x - larg - 4 : x + 6;
     const c = [Math.min(esq, x) - 3, y - 9, Math.max(esq + larg, x + 4), y + 6];
     cidades += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${escolhida ? 4.5 : 2}" fill="${escolhida ? '#ff5252' : '#fff'}" stroke="${escolhida ? '#fff' : '#000'}"/>`;
     if (ocupado.some((o) => c[2] >= o[0] && c[0] <= o[2] && c[3] >= o[1] && c[1] <= o[3])) continue;
     ocupado.push(c);
-    cidades += `<text x="${esq.toFixed(1)}" y="${(y + 4).toFixed(1)}" fill="#f1f3f5" stroke="#000" stroke-width="2.5" paint-order="stroke"${escolhida ? ' font-weight="700"' : ''}>${l.nome}</text>`;
+    cidades += `<text x="${esq.toFixed(1)}" y="${(y + 4).toFixed(1)}" fill="#f1f3f5" stroke="#000" stroke-width="2.5" paint-order="stroke"${escolhida ? ' font-weight="700"' : ''}>${nome}</text>`;
   }
 
   const svg = (conteudo: string) => `<svg class="absolute inset-0 h-full w-full" viewBox="0 0 ${w} ${h}" font-size="11" aria-hidden="true">${conteudo}</svg>`;
@@ -353,7 +442,8 @@ function desenharRadar() {
 // ═════════════ ATUALIZAÇÃO ═════════════
 // Cada tarefa corre de N em N minutos, só com a página à vista; se falhar, repete passado 1 minuto.
 const tarefas = [
-  { nome: 'tempo', cada: 10 * MIN, obter: obterTempo, desenhar: () => { desenharTempo(); desenharLista(); }, proxima: (estado.tempo?.hora ?? 0) + 10 * MIN, aCorrer: false },
+  { nome: 'detalhe', cada: 10 * MIN, obter: obterDetalhe, desenhar: desenharTempo, proxima: 0, aCorrer: false },
+  { nome: 'tempo', cada: 10 * MIN, obter: obterTempo, desenhar: desenharLista, proxima: (estado.tempo?.hora ?? 0) + 10 * MIN, aCorrer: false },
   { nome: 'avisos', cada: 10 * MIN, obter: obterAvisos, desenhar: () => { desenharTempo(); desenharLista(); }, proxima: 0, aCorrer: false },
   { nome: 'radar', cada: 5 * MIN, obter: obterRadar, desenhar: desenharRadar, proxima: 0, aCorrer: false },
 ];
@@ -369,13 +459,32 @@ function atualizar() {
   }
 }
 
-$('escolha').addEventListener('change', (ev) => {
-  estado.local = LOCAIS.find((l) => l.nome === (ev.target as HTMLSelectElement).value)!;
-  gravar('local', estado.local.nome);
-  desenharTempo(); desenharRadar();
-});
+// ── local do quadro: a localização atual ou a cidade escolhida ──
+const escolha = $<HTMLSelectElement>('escolha');
+function mudarLocal(s: Sitio | null, nota = '') {
+  Object.assign(estado, { local: s, nota, detalhe: null });
+  estado.erro.detalhe = null;
+  tarefas.find((t) => t.nome === 'detalhe')!.proxima = 0;
+  desenharTempo(); desenharRadar(); atualizar();
+}
+function usarCidade(nome: string, nota = '') {
+  escolha.value = nome;
+  mudarLocal(LOCAIS.find((l) => l.nome === nome)!, nota);
+}
+function usarLocalizacao() {
+  mudarLocal(null);
+  const falhou = (porque: string) => { if (escolha.value === '') usarCidade('Lisboa', `${porque} A mostrar Lisboa.`); };
+  if (!navigator.geolocation) return falhou('Este browser não dá a localização.');
+  navigator.geolocation.getCurrentPosition(
+    (p) => { if (escolha.value === '') mudarLocal(sitioAtual(p.coords.latitude, p.coords.longitude)); },      // '' = ainda não escolheu outra
+    (e) => falhou(e.code === e.PERMISSION_DENIED ? 'Não autorizaste o acesso à localização.' : 'Não foi possível obter a localização.'),
+    { timeout: 15_000, maximumAge: 10 * MIN },
+  );
+}
+escolha.addEventListener('change', () => (escolha.value === '' ? usarLocalizacao() : usarCidade(escolha.value)));
 
-desenharRelogio(); desenharTempo(); desenharLista(); desenharRadar();
+escolha.value = '';      // alguns browsers repõem a última escolha ao recarregar
+desenharRelogio(); desenharLista(); usarLocalizacao();
 setInterval(desenharRelogio, 1000);
 setInterval(() => { if (!document.hidden) { desenharTempo(); desenharLista(); } }, MIN);      // «até 22:00», «amanhã»…
 new ResizeObserver(desenharRadar).observe($('mapa'));

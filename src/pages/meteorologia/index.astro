@@ -2,6 +2,8 @@
 // Módulo: meteorologia. Tudo o que é deste tema vive nesta pasta.
 //   _dados.ts   → locais mostrados, textos e cores
 //   _painel.ts  → vai buscar os dados e desenha a página (corre no browser)
+//   _astros.ts  → sol, lua e fase da lua (calculados, com a biblioteca astronomy-engine)
+//   _sitio.ts   → em que distrito ou ilha está quem visita
 //   _mapa.json  → contornos do mapa do radar (Natural Earth)
 // As três fontes (Open-Meteo, IPMA e RainViewer) aceitam pedidos diretos do browser.
 import Base from '../../layouts/Base.astro';
@@ -24,6 +26,7 @@ const rotulo = 'text-sm font-semibold text-slate-300';
         <h2 class={rotulo}>Tempo agora</h2>
         <select id="escolha" aria-label="Escolher a cidade"
           class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-base">
+          <option value="" selected>📍 Localização atual</option>
           {REGIOES.map((r) => (
             <optgroup label={r}>
               {LOCAIS.filter((l) => l.regiao === r).map((l) => <option value={l.nome}>{l.nome}</option>)}
@@ -40,7 +43,7 @@ const rotulo = 'text-sm font-semibold text-slate-300';
         <a href="https://www.rainviewer.com/map.html?loc=39.56,-7.855,7" target="_blank" rel="noopener"
           class="text-sm text-sky-400 hover:underline">Abrir animação ↗</a>
       </div>
-      <div id="mapa" class="relative mt-3 h-[440px] overflow-hidden rounded-lg bg-[#0b1622]"></div>
+      <div id="mapa" class="relative mt-3 min-h-[440px] flex-1 overflow-hidden rounded-lg bg-[#0b1622]"></div>
     </section>
   </div>
 
