@@ -13,7 +13,7 @@ export interface Tema {
 export const temas: Tema[] = [
   { slug: 'meteorologia',   titulo: 'Meteorologia',    descricao: 'Previsão, avisos IPMA e radar.',                    icone: '🌦️', estado: 'ativo' },
   { slug: 'protecao-civil', titulo: 'Proteção Civil',  descricao: 'Ocorrências ativas, incêndios e sismos.',          icone: '🚒', estado: 'ativo' },
-  { slug: 'aeroportos',     titulo: 'Aeroportos',      descricao: 'Fichas, METAR/TAF e frequências.',                  icone: '🛬', estado: 'em-breve' },
+  { slug: 'aeroportos',     titulo: 'Aeroportos',      descricao: 'Pistas, METAR explicado e frequências.',        icone: '🛬', estado: 'ativo' },
   { slug: 'aviacao',        titulo: 'Aviação',         descricao: 'Tráfego aéreo em tempo real e glossário.',          icone: '✈️', estado: 'em-breve' },
   { slug: 'espaco',         titulo: 'Espaço',          descricao: 'Lançamentos, ISS e clima espacial.',                icone: '🚀', estado: 'em-breve' },
   { slug: 'radio',          titulo: 'Rádio VHF/UHF',   descricao: 'Frequências, bandas e repetidores.',                icone: '📻', estado: 'em-breve' },
