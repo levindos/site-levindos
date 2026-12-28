@@ -1,11 +1,14 @@
 // Configuração do Cloudflare (Workers com ficheiros estáticos).
-// O site é gerado em ./dist pelo "npm run build" e servido tal como está.
+// O site é gerado em ./dist pelo "npm run build" e servido tal como está; só /api/* passa por src/worker.ts.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "levindos",
   "compatibility_date": "2026-12-01",
+  "main": "src/worker.ts",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"],
     "not_found_handling": "404-page"
   },
   // Obrigatório para o Cloudflare criar a pré-visualização de cada pull request; pode ficar vazio.
