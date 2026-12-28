@@ -7,5 +7,7 @@
   "assets": {
     "directory": "./dist",
     "not_found_handling": "404-page"
-  }
+  },
+  // Obrigatório para o Cloudflare criar a pré-visualização de cada pull request; pode ficar vazio.
+  "previews": {}
 }
