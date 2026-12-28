@@ -29,7 +29,6 @@ public/                   ← imagens e ícones
 | `npm install`     | Instala as dependências                    |
 | `npm run dev`     | Site local em `http://localhost:4321`      |
 | `npm run build`   | Gera o site final em `dist/`               |
-| `npm run atrasos` | Atualiza as médias de atraso (Eurocontrol) |
 
 O `npm run dev` não serve `/api/metar`; para testar os METAR: `npm run build` e depois `npx wrangler dev`.
 
