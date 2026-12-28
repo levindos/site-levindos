@@ -11,7 +11,7 @@ export interface Tema {
 }
 
 export const temas: Tema[] = [
-  { slug: 'meteorologia',   titulo: 'Meteorologia',    descricao: 'Previsão, avisos IPMA e radar.',                    icone: '🌦️', estado: 'em-breve' },
+  { slug: 'meteorologia',   titulo: 'Meteorologia',    descricao: 'Previsão, avisos IPMA e radar.',                    icone: '🌦️', estado: 'ativo' },
   { slug: 'protecao-civil', titulo: 'Proteção Civil',  descricao: 'Ocorrências, risco de incêndio e contactos úteis.', icone: '🚒', estado: 'em-breve' },
   { slug: 'aeroportos',     titulo: 'Aeroportos',      descricao: 'Fichas, METAR/TAF e frequências.',                  icone: '🛬', estado: 'em-breve' },
   { slug: 'aviacao',        titulo: 'Aviação',         descricao: 'Tráfego aéreo em tempo real e glossário.',          icone: '✈️', estado: 'em-breve' },

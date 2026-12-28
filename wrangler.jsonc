@@ -1,11 +1,15 @@
 // Configuração do Cloudflare (Workers com ficheiros estáticos).
 // O site é gerado em ./dist pelo "npm run build" e servido tal como está.
+// Só os endereços /api/* passam pelo worker/index.js.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "levindos",
+  "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "404-page"
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
   }
 }
