@@ -1,5 +1,68 @@
 ---
 // Módulo: meteorologia. Tudo o que é deste tema vive nesta pasta.
-import EmConstrucao from '../../components/EmConstrucao.astro';
+//   _dados.ts   → locais mostrados, textos e cores
+//   _painel.ts  → vai buscar os dados e desenha a página (corre no browser)
+//   _astros.ts  → sol, lua e fase da lua (calculados, com a biblioteca astronomy-engine)
+//   _sitio.ts   → em que distrito ou ilha está quem visita
+//   _mapa.json  → contornos do mapa do radar (Natural Earth)
+// As três fontes (Open-Meteo, IPMA e RainViewer) aceitam pedidos diretos do browser.
+import Base from '../../layouts/Base.astro';
+import { getTema } from '../../data/temas';
+import { LOCAIS, REGIOES } from './_dados';
+
+const tema = getTema('meteorologia');
+const cartao = 'rounded-2xl border border-slate-800 bg-slate-900 p-4';
+const rotulo = 'text-sm font-semibold text-slate-300';
 ---
-<EmConstrucao slug="meteorologia" />
+<Base titulo={tema.titulo} descricao={tema.descricao}>
+  <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+    <h1 class="text-3xl font-bold">{tema.icone} {tema.titulo}</h1>
+    <p class="text-slate-400"><span id="data"></span> · <span id="hora" class="text-xl tabular-nums text-slate-100"></span></p>
+  </div>
+
+  <div class="mt-6 grid gap-4 md:grid-cols-2">
+    <section class={cartao}>
+      <div class="flex items-center justify-between gap-3">
+        <h2 class={rotulo}>Tempo agora</h2>
+        <select id="escolha" aria-label="Escolher a cidade"
+          class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-base">
+          <option value="" selected>📍 Localização atual</option>
+          {REGIOES.map((r) => (
+            <optgroup label={r}>
+              {LOCAIS.filter((l) => l.regiao === r).map((l) => <option value={l.nome}>{l.nome}</option>)}
+            </optgroup>
+          ))}
+        </select>
+      </div>
+      <div id="tempo" class="mt-4"></div>
+    </section>
+
+    <section class={`${cartao} flex flex-col`}>
+      <div class="flex items-center justify-between gap-3">
+        <h2 class={rotulo}>Radar de chuva</h2>
+        <a href="https://www.rainviewer.com/map.html?loc=39.56,-7.855,7" target="_blank" rel="noopener"
+          class="text-sm text-sky-400 hover:underline">Abrir animação ↗</a>
+      </div>
+      <div id="mapa" class="relative mt-3 min-h-[440px] flex-1 overflow-hidden rounded-lg bg-[#0b1622]"></div>
+    </section>
+  </div>
+
+  <section class={`${cartao} mt-4`}>
+    <div class="flex flex-wrap items-center justify-between gap-x-3">
+      <h2 class={rotulo}>Capitais de distrito, de norte para sul</h2>
+      <span id="info-lista" class="text-xs text-slate-400"></span>
+    </div>
+    <div id="lista" class="-mx-4 mt-3 overflow-x-auto px-4"></div>
+  </section>
+
+  <p class="mt-4 text-xs text-slate-500">
+    Dados: <a class="hover:underline" href="https://open-meteo.com/">Open-Meteo</a>,{" "}
+    <a class="hover:underline" href="https://www.ipma.pt/pt/otempo/prev-sam/">IPMA</a> (avisos),{" "}
+    <a class="hover:underline" href="https://www.rainviewer.com/">RainViewer</a> (radar) e Natural Earth (mapa).
+    Horas de Lisboa.
+  </p>
+</Base>
+
+<script>
+  import './_painel';
+</script>
