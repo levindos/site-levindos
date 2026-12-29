@@ -17,7 +17,7 @@ export async function carregar(fonte: string, grupo: string): Promise<Satelite[]
     try {
       const rec = json2satrec(o as unknown as Parameters<typeof json2satrec>[0]);
       if (rec.error) return [];
-      return [{ id: o.NORAD_CAT_ID, nome: o.OBJECT_NAME.trim(), grupo, ano: (o.OBJECT_ID ?? '').slice(0, 4), rec, minutos: 1440 / Number(o.MEAN_MOTION) }];
+      return [{ id: o.NORAD_CAT_ID, nome: o.OBJECT_NAME.trim().replace(/ +/g, ' '), grupo, ano: (o.OBJECT_ID ?? '').slice(0, 4), rec, minutos: 1440 / Number(o.MEAN_MOTION) }];
     } catch { return []; }
   });
 }

@@ -26,7 +26,7 @@ const falhas = new Set<string>(), aCarregar = new Set<string>();
 let ecos: Eco[] = [], escolhido: Satelite | null = null, rasto: [number, number][] = [], proxima = '', todos = false, aVista = true;
 
 try { for (const g of JSON.parse(localStorage.getItem('espaco_grupos') ?? 'null') ?? []) if (GRUPOS[g]) ativos.add(g); } catch { /* sem armazenamento */ }
-if (!ativos.size) ['estacoes', 'brilhantes', 'navegacao'].forEach((g) => ativos.add(g));
+if (!ativos.size) ['estacoes', 'brilhantes', 'ciencia'].forEach((g) => ativos.add(g));
 
 const tipo = (s: Satelite) => (/ R\/B/.test(s.nome) ? 'corpo de foguetão' : / DEB\b/.test(s.nome) ? 'detrito' : GRUPOS[s.grupo].nome);
 const nome = (s: Satelite) => (s.id === '25544' ? 'Estação Espacial (ISS)' : s.id === '48274' ? 'Estação chinesa (Tiangong)' : s.id === '20580' ? 'Telescópio Hubble' : s.nome);
@@ -49,7 +49,7 @@ function calcular() {
     const brilha = g === 'estacoes' ? s.id === '25544' || s.id === '48274' : g === 'brilhantes';
     ecos.push({ s, alt: v.alt, az: v.az, km: v.km, olhoNu: noite && brilha && v.alt > 10 && iluminado(v.eci, t) });
   }
-  ecos.sort((a, b) => b.alt - a.alt);
+  ecos.sort((a, b) => Number(b.olhoNu) - Number(a.olhoNu) || b.alt - a.alt);      // primeiro os que se veem
 }
 
 function desenhar(agora: number) {
@@ -158,7 +158,7 @@ function textos() {
     return el('li', '', b);
   }));
   mais.hidden = n <= LISTA;
-  mais.textContent = todos ? 'Mostrar menos' : n > 100 ? 'Mostrar os 100 mais altos' : `Mostrar os ${n}`;
+  mais.textContent = todos ? 'Mostrar menos' : n > 100 ? 'Mostrar 100' : `Mostrar os ${n}`;
 }
 
 function atualizar() { calcular(); textos(); if (parado.matches) desenhar(0); }

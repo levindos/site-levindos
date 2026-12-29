@@ -54,7 +54,8 @@ void pedirLancamentos().then(() => {
 
 // ── clima espacial ──
 const NIVEL = ['nada a assinalar', 'fraca', 'moderada', 'forte', 'severa', 'extrema'];
-const intensidade = (kp: number) => (kp < 4 ? 'campo magnético calmo' : kp < 5 ? 'campo magnético agitado' : kp < 6 ? 'tempestade fraca' : kp < 7 ? 'tempestade moderada' : kp < 8 ? 'tempestade forte' : 'tempestade severa');
+/** O Kp vem em terços; a NOAA arredonda-o para dizer a intensidade (4,67 já conta como 5). */
+const intensidade = (kp: number) => ['campo magnético calmo', 'campo magnético agitado', 'tempestade fraca', 'tempestade moderada', 'tempestade forte', 'tempestade severa', 'tempestade extrema'][Math.max(0, Math.round(kp) - 3)];
 const quadro = (titulo: string, valor: string, extra: string) =>
   el('div', 'rounded-xl bg-slate-950/40 p-3', el('p', 'text-xs text-slate-400', titulo), el('p', 'text-xl font-semibold', valor), el('p', 'text-sm text-slate-400', extra));
 void (async () => {
