@@ -1,0 +1,118 @@
+---
+// Faixa de notícias a passar no fundo do ecrã. Os dados vêm de /api/noticias (src/noticias/api.ts).
+---
+<section id="ultima-hora" aria-label="Notícias de última hora"
+  class="fixed inset-x-0 bottom-0 z-10 flex h-10 items-stretch whitespace-nowrap border-t border-slate-800 bg-slate-950 pb-[env(safe-area-inset-bottom)] box-content text-sm">
+  <h2 class="flex shrink-0 items-center bg-red-700 px-3 text-xs font-bold tracking-wide text-white">ÚLTIMA HORA</h2>
+  <div data-pista class="relative min-w-0 flex-1 overflow-hidden">
+    <p data-aviso class="absolute inset-y-0 left-3 flex items-center text-slate-400">A carregar as notícias…</p>
+    <div data-trilho class="absolute inset-y-0 left-0 flex items-center will-change-transform"></div>
+  </div>
+  <button data-pausa type="button" hidden class="w-10 shrink-0 cursor-pointer border-l border-slate-800 text-slate-400 hover:bg-slate-800 hover:text-white" aria-label="Parar as notícias">❚❚</button>
+</section>
+
+<style is:global>
+  /* espaço para a faixa não tapar o rodapé */
+  body:has(#ultima-hora) { padding-bottom: calc(2.5rem + env(safe-area-inset-bottom)); }
+</style>
+
+<script>
+  import type { Noticia, RespostaNoticias } from '../noticias/api';
+
+  const VELOCIDADE = 60;            // pixels por segundo
+  const ATUALIZAR = 3 * 60_000;
+  const RECENTE = 20;               // minutos em que a notícia leva o ponto vermelho
+
+  const faixa = document.getElementById('ultima-hora')!;
+  const peca = <T extends HTMLElement>(nome: string) => faixa.querySelector<T>(`[data-${nome}]`)!;
+  const pista = peca('pista'), trilho = peca('trilho'), aviso = peca('aviso'), pausa = peca<HTMLButtonElement>('pausa');
+
+  const el = (tag: string, classe: string, ...filhos: (string | Node)[]) => {
+    const e = document.createElement(tag);
+    e.className = classe;
+    e.append(...filhos);
+    return e;
+  };
+  const fHora = new Intl.DateTimeFormat('pt-PT', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit' });
+  const fDia = new Intl.DateTimeFormat('pt-PT', { timeZone: 'Europe/Lisbon', dateStyle: 'short' });
+
+  let lista: Noticia[] = [], seguinte = 0, x = pista.clientWidth, antes = 0;
+  let parada = matchMedia('(prefers-reduced-motion: reduce)').matches, rato = false, foco = false;
+
+  function item(n: Noticia) {
+    const min = Math.max(0, Math.round((Date.now() - n.data) / 60_000)), recente = min < RECENTE;
+    const quando = recente ? `● há ${min} min` : `${fDia.format(n.data) === fDia.format(Date.now()) ? '' : 'ontem, '}${fHora.format(n.data)}`;
+    const fonte = el('span', 'font-semibold', n.fonte);
+    fonte.style.color = n.cor;
+    const a = el('a', 'group flex h-full items-center gap-2 px-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-400',
+      fonte, el('span', recente ? 'text-red-400' : 'text-slate-400', quando), el('span', 'group-hover:underline', n.titulo)) as HTMLAnchorElement;
+    a.href = n.link;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    return el('div', 'flex h-full items-center', a, el('span', 'text-xs text-slate-600', '◆'));
+  }
+
+  /** Tira o que já saiu pela esquerda e acrescenta à direita, dando a volta à lista. */
+  function encher() {
+    for (let p = trilho.firstElementChild as HTMLElement | null; p && x + p.offsetWidth < 0; p = trilho.firstElementChild as HTMLElement | null) {
+      x += p.offsetWidth;
+      p.remove();
+    }
+    for (let i = 0; i < 20 && lista.length && x + trilho.scrollWidth < pista.clientWidth + 400; i++) {
+      trilho.append(item(lista[seguinte % lista.length]));
+      seguinte = (seguinte + 1) % lista.length;
+    }
+  }
+  function passo(agora: number) {
+    const dt = Math.min(0.1, (agora - (antes || agora)) / 1000);
+    antes = agora;
+    if (lista.length && !parada && !rato && !foco) {
+      x -= VELOCIDADE * dt;
+      encher();
+      trilho.style.transform = `translateX(${x.toFixed(1)}px)`;
+    }
+    requestAnimationFrame(passo);
+  }
+
+  function mostrarPausa() {
+    pausa.textContent = parada ? '▶' : '❚❚';
+    pausa.setAttribute('aria-label', parada ? 'Pôr as notícias a passar' : 'Parar as notícias');
+    // Parada, a faixa arrasta-se à mão; por isso fica com a lista toda.
+    pista.style.overflowX = parada ? 'auto' : 'hidden';
+    pista.style.scrollbarWidth = 'none';
+    trilho.replaceChildren();
+    pista.scrollLeft = seguinte = 0;
+    x = 0;
+    trilho.style.transform = '';
+    if (parada) trilho.append(...lista.map(item)); else encher();
+  }
+  pausa.addEventListener('click', () => { parada = !parada; mostrarPausa(); });
+  pista.addEventListener('pointerenter', () => { rato = true; });
+  for (const e of ['pointerleave', 'pointercancel']) pista.addEventListener(e, () => { rato = false; });
+  pista.addEventListener('focusin', (e) => { foco = (e.target as HTMLElement).matches(':focus-visible'); });
+  pista.addEventListener('focusout', () => { foco = false; if (!parada) pista.scrollLeft = 0; });
+
+  let pedidas = 0;
+  async function atualizar() {
+    pedidas = Date.now();
+    try {
+      const r = await fetch('/api/noticias', { signal: AbortSignal.timeout(20_000) });
+      if (!r.ok) throw new Error(`erro ${r.status}`);
+      const { noticias } = (await r.json()) as RespostaNoticias;
+      const primeira = !lista.length;
+      if (noticias[0]?.link !== lista[0]?.link) seguinte = 0;   // há novidades: são as próximas a entrar
+      lista = noticias;
+      aviso.textContent = lista.length ? '' : 'Sem notícias nas últimas 6 horas.';
+      pausa.hidden = !lista.length;
+      if (!lista.length) trilho.replaceChildren();
+      else if (primeira) mostrarPausa();
+    } catch {
+      if (!lista.length) aviso.textContent = 'Notícias indisponíveis; nova tentativa daqui a pouco.';
+    }
+  }
+  const verificar = () => { if (!document.hidden && Date.now() - pedidas >= ATUALIZAR) void atualizar(); };
+  setInterval(verificar, 15_000);
+  document.addEventListener('visibilitychange', verificar);
+  void atualizar();
+  requestAnimationFrame(passo);
+</script>

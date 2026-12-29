@@ -6,10 +6,11 @@ Site pessoal feito com [Astro](https://astro.build) + [Tailwind CSS](https://tai
 
 ```
 src/
-├─ worker.ts              ← servidor mínimo: /api/metar (Aeroportos), /api/avioes e /api/espacos (Aviação), /api/espaco (Espaço)
+├─ worker.ts              ← servidor mínimo: /api/metar (Aeroportos), /api/avioes e /api/espacos (Aviação), /api/espaco (Espaço), /api/noticias (faixa ÚLTIMA HORA)
 ├─ data/temas.ts          ← lista de temas (menu e página inicial leem daqui)
 ├─ layouts/Base.astro     ← esqueleto comum: cabeçalho, menu, rodapé
-├─ components/            ← peças partilhadas
+├─ components/            ← peças partilhadas (UltimaHora.astro é a faixa de notícias da página inicial)
+├─ noticias/api.ts        ← jornais da faixa de notícias; é aqui que se acrescentam ou tiram
 ├─ pages/
 │  ├─ index.astro         ← página inicial
 │  └─ <tema>/             ← um módulo por tema; mexer num não afeta os outros

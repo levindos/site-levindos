@@ -1,5 +1,6 @@
 // Pequeno servidor do site. Só responde a /api/*; tudo o resto são os ficheiros estáticos de ./dist.
 // Existe porque há fontes que não deixam o browser pedir-lhes os dados diretamente.
+import { noticias } from './noticias/api';
 import { AEROPORTOS } from './pages/aeroportos/_dados';
 import { avioes } from './pages/aviacao/_api-avioes';
 import { espacos } from './pages/aviacao/_api-espacos';
@@ -44,6 +45,7 @@ export default {
       case '/api/avioes': return avioes(url.searchParams);
       case '/api/espacos': return espacos(url.searchParams);
       case '/api/espaco': return espaco(url.searchParams);
+      case '/api/noticias': return noticias();
       default: return env.ASSETS.fetch(pedido);
     }
   },
