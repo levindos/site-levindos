@@ -3,7 +3,7 @@
 interface Fonte { url: string; minutos: number; /** a origem deixa o browser pedir diretamente */ direto?: boolean }
 
 // O CelesTrak pede que cada ficheiro seja descarregado no máximo uma vez a cada 2 horas e bloqueia quem abusa.
-const satelites = (grupo: string): Fonte => ({ url: `https://celestrak.org/NORAD/elements/gp.php?GROUP=${grupo}&FORMAT=csv`, minutos: 150 });
+const satelites = (grupo: string): Fonte => ({ url: `https://celestrak.org/NORAD/elements/gp.php?GROUP=${grupo}&FORMAT=csv`, minutos: 150, direto: true });
 const NOAA = 'https://services.swpc.noaa.gov/products/';
 
 export const FONTES: Record<string, Fonte> = {
@@ -35,7 +35,7 @@ export async function espaco(q: URLSearchParams) {
   try {
     const r = await fetch(url, {
       headers: { 'user-agent': 'espaco-proxy/1.0' },
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(7_000),      // há fontes que às vezes não respondem ao Cloudflare; a página pede-lhes então diretamente
       // Os erros também ficam guardados 15 minutos, para não insistir com uma fonte que está a recusar.
       cf: { cacheTtlByStatus: { '200-299': minutos * 60, '300-599': 900 }, cacheEverything: true },
     } as RequestInit);

@@ -43,18 +43,28 @@ export function daquiA(t: Momento) {
   return d <= 0 ? 'hoje' : d === 1 ? 'amanhã' : d < 60 ? `daqui a ${d} dias` : d < 700 ? `daqui a ${Math.round(d / 30.44)} meses` : `daqui a ${dec(d / 365.25).replace(',0', '')} anos`;
 }
 
-/** Pede uma das fontes ao servidor do site; se ele não conseguir, tenta a origem, nas que o permitem. */
+/**
+ * Pede uma das fontes ao servidor do site; se ele não conseguir, pede à origem, nas que o permitem.
+ * A resposta fica guardada no browser durante o tempo da fonte, para recarregar a página não repetir pedidos.
+ */
 export async function pedir(fonte: string): Promise<Response> {
-  const tentar = async (url: string) => {
-    const r = await fetch(url, { signal: AbortSignal.timeout(25_000) });
+  const { url, minutos, direto } = FONTES[fonte], chave = `/api/espaco?fonte=${fonte}`;
+  const caixa = await globalThis.caches?.open('espaco').catch(() => undefined);
+  const guardada = await caixa?.match(chave).catch(() => undefined);
+  const idade = guardada ? Date.now() - Number(guardada.headers.get('x-guardado')) : Infinity;
+  if (guardada && idade < minutos * 60_000) return guardada;
+  const tentar = async (onde: string) => {
+    const r = await fetch(onde, { signal: AbortSignal.timeout(20_000) });
     if (!r.ok) throw new Error(`erro ${r.status}`);
-    return r;
+    const texto = await r.text();
+    await caixa?.put(chave, new Response(texto, { headers: { 'x-guardado': String(Date.now()) } })).catch(() => {});
+    return new Response(texto);
   };
   try {
-    return await tentar(`/api/espaco?fonte=${fonte}`);
+    return await tentar(chave).catch((e) => { if (direto) return tentar(url); throw e; });
   } catch (e) {
-    if (!FONTES[fonte].direto) throw e;
-    return tentar(FONTES[fonte].url);
+    if (guardada && idade < 2 * 864e5) return guardada;      // antes dados de ontem do que nada
+    throw e;
   }
 }
 
