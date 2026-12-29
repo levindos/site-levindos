@@ -1,7 +1,7 @@
 ---
 // Módulo: espaco. Tudo o que é deste tema vive nesta pasta.
 //   _satelites.ts    → órbitas e passagens (contas comuns ao radar, ao mapa e às passagens)
-//   _radar.ts        → radar do céu
+//   _radar.ts        → mapa dos objetos que estão a passar
 //   _passagens.ts    → passagens visíveis da Estação Espacial
 //   _planetas.ts     → esquema do sistema solar
 //   _lua.ts          → Lua, mapa e Terra em movimento
@@ -38,7 +38,14 @@ const orbita = (i: number) => 82 + i * 49;
 
   <div class="mt-4 grid items-start gap-4 lg:grid-cols-2">
     <section id="radar" class={cartao}>
-      <h2 class={h2}>Por cima de nós, agora</h2>
+      <div class="flex items-center justify-between gap-3">
+        <h2 class={h2}>Por cima de nós, agora</h2>
+        <label class="flex items-center gap-2 text-sm text-slate-400">Raio
+          <select id="ceu-raio" class="min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-base">
+            {[500, 1000, 2000, 3000].map((r) => <option value={r} selected={r === 2000}>{r} km</option>)}
+          </select>
+        </label>
+      </div>
       <p id="ceu-info" class="mt-1 min-h-5 text-sm text-slate-400" role="status">A pedir a localização…</p>
       <div class="mt-3 flex flex-wrap gap-2">
         {grupos.map(([id, nome, cor]) => (
@@ -47,8 +54,12 @@ const orbita = (i: number) => 82 + i * 49;
           </button>
         ))}
       </div>
-      <canvas id="ceu" class="mt-3 block aspect-square w-full cursor-pointer" role="img" aria-label="Radar do céu com os satélites acima do horizonte; a lista está por baixo"></canvas>
-      <p class="mt-2 text-xs text-slate-500">O centro é o ponto por cima da tua cabeça e a borda é o horizonte. Os que têm um anel branco veem-se a olho nu.</p>
+      <div class="relative mt-3 aspect-square overflow-hidden rounded-xl bg-slate-950">
+        <div id="ceu-mapa" class="absolute inset-0 overflow-hidden" style="filter: invert(1) hue-rotate(180deg) brightness(.7) contrast(.9) saturate(.4)"></div>
+        <canvas id="ceu" class="absolute inset-0 size-full cursor-pointer" role="img" aria-label="Mapa com os satélites que estão a passar à volta; a lista está por baixo"></canvas>
+        <a href="https://www.openstreetmap.org/copyright" class="absolute bottom-0 right-0 rounded-tl bg-slate-950/80 px-1.5 py-0.5 text-[11px] text-slate-300 hover:underline">© OpenStreetMap</a>
+      </div>
+      <p class="mt-2 text-xs text-slate-500">Cada ponto é o sítio da Terra que tem o objeto mesmo por cima, com o rasto por onde veio. Toca num para veres a ficha e o caminho a seguir, a tracejado. Os que têm um anel branco veem-se a olho nu.</p>
       <div id="ceu-ficha" class="mt-3 rounded-xl border border-sky-500/40 bg-slate-950/40 p-3" hidden></div>
       <ul id="ceu-lista" class="mt-3"></ul>
       <button id="ceu-mais" class="mt-1 px-2 text-sm text-sky-300 hover:underline" hidden></button>
@@ -196,7 +207,7 @@ const orbita = (i: number) => 82 + i * 49;
   </div>
 
   <div class="mt-8 grid gap-2 text-xs text-slate-500">
-    <p>A tua localização não sai do teu aparelho: as posições são todas calculadas aqui. Quando o servidor do site não consegue os dados, o teu browser pede-os diretamente às fontes. Os satélites são estimados a partir das últimas órbitas publicadas, com um erro normal de poucos quilómetros. Horas de Lisboa.</p>
+    <p>A tua localização exata não sai do teu aparelho: as posições são todas calculadas aqui. O mapa de fundo é pedido ao OpenStreetMap, que fica a saber a zona que estás a ver. Quando o servidor do site não consegue os dados, o teu browser pede-os diretamente às fontes. Os satélites são estimados a partir das últimas órbitas publicadas, com um erro normal de poucos quilómetros. Horas de Lisboa.</p>
     <p>
       Fontes: <a class="hover:underline" href="https://celestrak.org/">CelesTrak</a> (órbitas),{" "}
       <a class="hover:underline" href="https://thespacedevs.com/">The Space Devs</a> (lançamentos),{" "}
