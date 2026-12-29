@@ -15,7 +15,7 @@ export const temas: Tema[] = [
   { slug: 'protecao-civil', titulo: 'Proteção Civil',  descricao: 'Ocorrências ativas, incêndios e sismos.',          icone: '🚒', estado: 'ativo' },
   { slug: 'aeroportos',     titulo: 'Aeroportos',      descricao: 'Pistas, METAR explicado e frequências.',        icone: '🛬', estado: 'ativo' },
   { slug: 'aviacao',        titulo: 'Aviação',         descricao: 'Radar de aviões, espaços aéreos e modelos.',      icone: '✈️', estado: 'ativo' },
-  { slug: 'espaco',         titulo: 'Espaço',          descricao: 'Lançamentos, ISS e clima espacial.',                icone: '🚀', estado: 'em-breve' },
+  { slug: 'espaco',         titulo: 'Espaço',          descricao: 'Satélites, planetas, Lua, eclipses e lançamentos.', icone: '🚀', estado: 'ativo' },
   { slug: 'radio',          titulo: 'Rádio VHF/UHF',   descricao: 'Frequências, bandas e repetidores.',                icone: '📻', estado: 'em-breve' },
 ];
 

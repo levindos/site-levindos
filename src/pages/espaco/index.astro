@@ -1,5 +1,223 @@
 ---
 // Módulo: espaco. Tudo o que é deste tema vive nesta pasta.
-import EmConstrucao from '../../components/EmConstrucao.astro';
+//   _satelites.ts    → órbitas e passagens (contas comuns ao radar, ao mapa e às passagens)
+//   _radar.ts        → radar do céu
+//   _passagens.ts    → passagens visíveis da Estação Espacial
+//   _planetas.ts     → esquema do sistema solar
+//   _lua.ts          → Lua, mapa e Terra em movimento
+//   _calendario.ts   → eclipses e outras datas
+//   _noticias.ts     → lançamentos, clima espacial, asteroides, pessoas no espaço
+//   _api-espaco.ts   → vai buscar os dados às fontes (corre em src/worker.ts)
+import Base from '../../layouts/Base.astro';
+import { getTema } from '../../data/temas';
+import terra from './_terra.json';
+
+const tema = getTema('espaco');
+const cartao = 'min-w-0 scroll-mt-20 rounded-2xl border border-slate-800 bg-slate-900 p-4';
+const h2 = 'text-lg font-semibold';
+const sub = 'mt-1 text-sm text-slate-400';
+const espera = 'text-sm text-slate-400';
+
+const seccoes = [['radar', 'Radar'], ['partidas', 'Lançamentos'], ['planetas', 'Planetas'], ['lua', 'Lua'], ['eclipses', 'Eclipses'], ['terra', 'Terra'], ['calendario-ceu', 'Calendário'], ['clima-espacial', 'Clima espacial']];
+const grupos = [
+  ['estacoes', 'Estações', '#fbbf24'], ['brilhantes', 'Mais brilhantes', '#4ade80'], ['navegacao', 'GPS e Galileo', '#38bdf8'], ['ciencia', 'Meteorologia e ciência', '#2dd4bf'],
+  ['recentes', 'Lançados há pouco', '#f472b6'], ['starlink', 'Starlink', '#c4b5fd'], ['detritos', 'Detritos', '#f87171'],
+];
+// [corpo, nome, raio no desenho, claro, escuro]
+const planetas: [string, string, number, string, string][] = [
+  ['Mercury', 'Mercúrio', 9, '#d6d3d1', '#78716c'], ['Venus', 'Vénus', 14, '#fef3c7', '#d97706'], ['Earth', 'Terra', 15, '#7dd3fc', '#1d4ed8'], ['Mars', 'Marte', 12, '#fca5a5', '#b91c1c'],
+  ['Jupiter', 'Júpiter', 25, '#fed7aa', '#9a5b34'], ['Saturn', 'Saturno', 21, '#fde68a', '#a16207'], ['Uranus', 'Urano', 18, '#a5f3fc', '#0e7490'], ['Neptune', 'Neptuno', 18, '#93c5fd', '#3730a3'],
+];
+const orbita = (i: number) => 82 + i * 49;
 ---
-<EmConstrucao slug="espaco" />
+<Base titulo={tema.titulo} descricao={tema.descricao}>
+  <h1 class="text-3xl font-bold">{tema.icone} {tema.titulo}</h1>
+  <nav class="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 text-sm" aria-label="Secções da página">
+    {seccoes.map(([id, nome]) => <a href={`#${id}`} class="shrink-0 rounded-full border border-slate-700 px-3 py-1 text-slate-300 hover:bg-slate-800">{nome}</a>)}
+  </nav>
+
+  <div class="mt-4 grid items-start gap-4 lg:grid-cols-2">
+    <section id="radar" class={cartao}>
+      <h2 class={h2}>Por cima de nós, agora</h2>
+      <p id="ceu-info" class="mt-1 min-h-5 text-sm text-slate-400" role="status">A pedir a localização…</p>
+      <div class="mt-3 flex flex-wrap gap-2">
+        {grupos.map(([id, nome, cor]) => (
+          <button data-grupo={id} aria-pressed="false" class="flex items-center gap-2 rounded-lg border border-slate-700 px-2.5 py-1 text-sm text-slate-400 aria-pressed:border-slate-400 aria-pressed:bg-slate-800 aria-pressed:text-slate-100">
+            <span class="size-2.5 rounded-full" style={`background:${cor}`}></span>{nome}
+          </button>
+        ))}
+      </div>
+      <canvas id="ceu" class="mt-3 block aspect-square w-full cursor-pointer" role="img" aria-label="Radar do céu com os satélites acima do horizonte; a lista está por baixo"></canvas>
+      <p class="mt-2 text-xs text-slate-500">O centro é o ponto por cima da tua cabeça e a borda é o horizonte. Os que têm um anel branco veem-se a olho nu.</p>
+      <div id="ceu-ficha" class="mt-3 rounded-xl border border-sky-500/40 bg-slate-950/40 p-3" hidden></div>
+      <ul id="ceu-lista" class="mt-3"></ul>
+      <button id="ceu-mais" class="mt-1 px-2 text-sm text-sky-300 hover:underline" hidden></button>
+    </section>
+
+    <div class="grid min-w-0 gap-4">
+      <section id="partidas" class={cartao}>
+        <h2 class={h2}>Próximos lançamentos</h2>
+        <div id="lancamentos" class="mt-3"><p class={espera}>A carregar…</p></div>
+      </section>
+      <section class={cartao}>
+        <h2 class={h2}>Quando ver a Estação Espacial</h2>
+        <p class={sub}>Passagens visíveis a olho nu do sítio onde estás. Parece uma estrela muito brilhante a andar depressa.</p>
+        <div id="passagens" class="mt-2 text-sm"><p class={espera}>A calcular…</p></div>
+      </section>
+    </div>
+  </div>
+
+  <section id="planetas" class={`${cartao} mt-4`}>
+    <h2 class={h2}>Os planetas à volta do Sol</h2>
+    <p class={sub}>A direção de cada planeta é a real, vista de cima. As distâncias entre órbitas estão encurtadas para caberem todas.</p>
+    <div class="mt-3 grid items-center gap-6 lg:grid-cols-[3fr_2fr]">
+      <svg viewBox="0 0 1000 1000" class="mx-auto w-full max-w-2xl" role="group" aria-label="Esquema do sistema solar">
+        <defs>
+          <radialGradient id="g-sol"><stop offset="0" stop-color="#fffbeb"/><stop offset=".35" stop-color="#fbbf24"/><stop offset=".5" stop-color="#f59e0b" stop-opacity=".5"/><stop offset="1" stop-color="#f59e0b" stop-opacity="0"/></radialGradient>
+          {planetas.map(([b, , , claro, escuro]) => <radialGradient id={`g-${b}`} cx=".35" cy=".35"><stop offset="0" stop-color={claro}/><stop offset="1" stop-color={escuro}/></radialGradient>)}
+        </defs>
+        <g fill="none" stroke="#475569" stroke-width="1.5">{planetas.map((_, i) => <circle cx="500" cy="500" r={orbita(i)} />)}</g>
+        <circle cx="500" cy="500" r="62" fill="url(#g-sol)" />
+        <line id="planeta-linha" stroke="#7dd3fc" stroke-width="3" stroke-dasharray="8 8" style="display:none" />
+        {planetas.map(([b, nome, r], i) => (
+          <g id={`planeta-${b}`} data-raio={orbita(i)} class="planeta cursor-pointer">
+            <circle r="34" fill="transparent" />
+            <circle class="aro" r={r + 8} fill="none" stroke="#e0f2fe" stroke-width="3" opacity="0" />
+            <circle r={r} fill={`url(#g-${b})`} />
+            {b === 'Saturn' && <ellipse rx="35" ry="9" fill="none" stroke="#fde68a" stroke-width="4" transform="rotate(-18)" />}
+            <text y={r + 28} text-anchor="middle" font-size="24" fill="#e2e8f0" stroke="#0f172a" stroke-width="5" paint-order="stroke">{nome}</text>
+          </g>
+        ))}
+      </svg>
+      <div class="min-w-0">
+        <div id="planeta-ficha" class="min-h-44 rounded-xl border border-slate-800 bg-slate-950/40 p-4" aria-live="off"></div>
+        <h3 class="mt-4 px-2 text-sm font-semibold text-slate-300">Distância à Terra neste momento</h3>
+        <div class="mt-1">
+          {planetas.filter(([b]) => b !== 'Earth').map(([b, nome, , claro]) => (
+            <button id={`linha-${b}`} aria-pressed="false" class="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left aria-pressed:bg-slate-800">
+              <span class="size-2.5 rounded-full" style={`background:${claro}`}></span><span class="flex-1">{nome}</span><span data-km class="text-sm tabular-nums text-slate-300"></span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="mt-4 grid items-start gap-4 lg:grid-cols-2">
+    <section id="lua" class={cartao}>
+      <h2 class={h2}>A Lua</h2>
+      <div class="mt-3 flex items-center gap-4">
+        <svg viewBox="-50 -50 100 100" class="size-24 shrink-0" role="img" aria-label="Fase da Lua">
+          <circle r="46" fill="#1e293b" /><path id="lua-luz" fill="#f1f5f9" /><circle r="46" fill="none" stroke="#475569" />
+        </svg>
+        <div class="min-w-0">
+          <p id="lua-km" class="text-3xl font-bold tabular-nums text-sky-200"></p>
+          <p id="lua-ritmo" class="text-sm text-slate-300"></p>
+          <p id="lua-fase" class="text-sm text-slate-400"></p>
+        </div>
+      </div>
+      <svg viewBox="-160 -100 320 200" class="mt-3 w-full rounded-xl bg-slate-950/60" role="img" aria-label="Posição da Lua em relação à Terra e ao Sol">
+        <circle r="73" fill="none" stroke="#475569" stroke-dasharray="3 4" />
+        <g stroke="#fbbf24" stroke-width="1.5" opacity=".7"><path d="M150-40H118M150 0H118M150 40H118M124-44 118-40 124-36M124-4 118 0 124 4M124 36 118 40 124 44" fill="none" /></g>
+        <text x="150" y="-52" text-anchor="end" font-size="11" fill="#fde68a">luz do Sol</text>
+        <circle r="17" fill="#1e3a8a" /><path d="M0-17A17 17 0 0 1 0 17Z" fill="#38bdf8" />
+        <text y="31" text-anchor="middle" font-size="11" fill="#cbd5e1">Terra</text>
+        <g id="lua-orbita"><circle r="7" fill="#334155" /><path d="M0-7A7 7 0 0 1 0 7Z" fill="#f1f5f9" /><text y="19" text-anchor="middle" font-size="11" fill="#e2e8f0">Lua</text></g>
+      </svg>
+      <p class="mt-1 text-xs text-slate-500">Visto de cima do Polo Norte. A Lua dá a volta no sentido contrário ao dos ponteiros do relógio, em 27,3 dias.</p>
+      <div id="lua-dados" class="mt-3"></div>
+    </section>
+
+    <section class={cartao}>
+      <h2 class={h2}>O que está por cima de cada sítio</h2>
+      <p class={sub}>Quem estiver no ponto marcado tem a Lua, o Sol ou a Estação Espacial mesmo na vertical. A zona escura é a noite.</p>
+      <svg viewBox="-180 -90 360 180" class="mt-3 w-full rounded-xl" style="background:#0b2545" role="img" aria-label="Mapa do mundo com os pontos por baixo da Lua, do Sol e da Estação Espacial">
+        <path d={terra.d} fill="#4d7c5f" />
+        <path id="mapa-noite" fill="#020617" opacity=".55" />
+        <path id="mapa-iss-rota" fill="none" stroke="#fbbf24" stroke-width=".8" stroke-dasharray="2 2" opacity=".8" />
+        <g font-size="9" text-anchor="middle" fill="#fff" stroke="#020617" stroke-width="2" paint-order="stroke">
+          <g id="mapa-sol"><circle r="5" fill="#fbbf24" stroke="#fff7ed" stroke-width="1" /><text y="-8">Sol</text></g>
+          <g id="mapa-lua"><circle r="5" fill="#e2e8f0" stroke="#64748b" stroke-width="1" /><text y="15">Lua</text></g>
+          <g id="mapa-tu"><circle r="2.5" fill="#38bdf8" stroke="#fff" stroke-width="1" /><text y="-6" font-size="8">tu</text></g>
+          <g id="mapa-iss" style="display:none"><path d="M-6-2.5H-2V2.5H-6ZM2-2.5H6V2.5H2ZM-2-1H2V1H-2Z" fill="#fbbf24" stroke-width="1" /><text y="13" font-size="8">ISS</text></g>
+        </g>
+      </svg>
+      <p id="mapa-iss-texto" class="mt-2 text-sm text-slate-300"></p>
+      <p class="text-xs text-slate-500">A linha tracejada é o caminho da Estação na próxima hora e meia.</p>
+
+      <h2 id="terra" class={`${h2} mt-6 scroll-mt-20`}>A Terra em movimento</h2>
+      <dl class="mt-2 grid gap-2">
+        <div class="rounded-xl bg-slate-950/40 p-3">
+          <dt class="text-xs text-slate-400">Rotação, no sítio onde estás</dt>
+          <dd><span id="terra-rot" class="text-2xl font-bold tabular-nums"></span><span class="block text-sm text-slate-400">No equador são 1 674 km/h. Uma volta completa demora 23 h 56 min 4 s.</span></dd>
+        </div>
+        <div class="rounded-xl bg-slate-950/40 p-3">
+          <dt class="text-xs text-slate-400">Translação, neste momento</dt>
+          <dd><span id="terra-trans" class="text-2xl font-bold tabular-nums"></span><span id="terra-trans-s" class="block text-sm text-slate-400"></span></dd>
+        </div>
+        <div class="rounded-xl bg-slate-950/40 p-3">
+          <dt class="text-xs text-slate-400">Desde que abriste esta página já andaste</dt>
+          <dd><span id="terra-km" class="text-2xl font-bold tabular-nums text-sky-200"></span><span id="terra-km-rot" class="block text-sm text-slate-400"></span></dd>
+        </div>
+      </dl>
+    </section>
+  </div>
+
+  <section id="eclipses" class={`${cartao} mt-4`}>
+    <h2 class={h2}>Próximos eclipses</h2>
+    <p class={sub}>A amarelo, os que se veem do sítio onde estás. Nunca olhes para o Sol sem óculos próprios para eclipses.</p>
+    <div class="mt-3 grid gap-4 lg:grid-cols-2">
+      <div class="min-w-0"><h3 class="mb-2 font-semibold text-slate-200">Do Sol</h3><ul id="eclipses-sol" class="grid gap-2"></ul></div>
+      <div class="min-w-0"><h3 class="mb-2 font-semibold text-slate-200">Da Lua</h3><ul id="eclipses-lua" class="grid gap-2"></ul></div>
+    </div>
+  </section>
+
+  <div class="mt-4 grid items-start gap-4 lg:grid-cols-2">
+    <section id="calendario-ceu" class={cartao}>
+      <h2 class={h2}>Calendário do céu</h2>
+      <ul id="calendario" class="mt-2 divide-y divide-slate-800"></ul>
+    </section>
+    <div class="grid min-w-0 gap-4">
+      <section id="clima-espacial" class={cartao}>
+        <h2 class={h2}>Clima espacial</h2>
+        <p class={sub}>O efeito do Sol na Terra. Em Portugal só há hipótese de ver auroras com Kp perto de 8 ou 9.</p>
+        <div id="clima" class="mt-3 grid gap-2 sm:grid-cols-2"><p class={espera}>A carregar…</p></div>
+      </section>
+      <section class={cartao}>
+        <h2 class={h2}>Asteroides a passar perto</h2>
+        <p class={sub}>Os próximos conhecidos a menos de 10 vezes a distância da Lua. O tamanho é estimado pelo brilho.</p>
+        <div id="asteroides" class="mt-2"><p class={espera}>A carregar…</p></div>
+      </section>
+      <section class={cartao}>
+        <h2 class={h2}>Pessoas no espaço <span id="pessoas-n" class="ml-1 rounded-full bg-slate-800 px-2 py-0.5 text-xs font-normal text-slate-300 empty:hidden"></span></h2>
+        <div id="pessoas" class="mt-3 grid gap-3"><p class={espera}>A carregar…</p></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="mt-8 grid gap-2 text-xs text-slate-500">
+    <p>A tua localização não sai do teu aparelho: as posições são todas calculadas aqui. Os satélites são estimados a partir das últimas órbitas publicadas, com um erro normal de poucos quilómetros. Horas de Lisboa.</p>
+    <p>
+      Fontes: <a class="hover:underline" href="https://celestrak.org/">CelesTrak</a> (órbitas),{" "}
+      <a class="hover:underline" href="https://thespacedevs.com/">The Space Devs</a> (lançamentos),{" "}
+      <a class="hover:underline" href="https://www.swpc.noaa.gov/">NOAA</a> (clima espacial),{" "}
+      <a class="hover:underline" href="https://cneos.jpl.nasa.gov/ca/">NASA/JPL</a> (asteroides),{" "}
+      <a class="hover:underline" href="https://github.com/corquaid/international-space-station-APIs">corquaid</a> (pessoas no espaço),{" "}
+      <a class="hover:underline" href="https://www.naturalearthdata.com/">Natural Earth</a> (mapa). Planetas, Lua, eclipses e calendário: calculados com a biblioteca{" "}
+      <a class="hover:underline" href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a>.
+    </p>
+  </div>
+</Base>
+
+<script>
+  import './_radar';
+  import './_passagens';
+  import './_planetas';
+  import './_lua';
+  import './_calendario';
+  import './_noticias';
+</script>
+
+<style>
+  .planeta.escolhido .aro { opacity: 1; }
+</style>

@@ -3,6 +3,7 @@
 import { AEROPORTOS } from './pages/aeroportos/_dados';
 import { avioes } from './pages/aviacao/_api-avioes';
 import { espacos } from './pages/aviacao/_api-espacos';
+import { espaco } from './pages/espaco/_api-espaco';
 
 const ORIGEM = `https://aviationweather.gov/api/data/metar?format=json&hours=3&ids=${AEROPORTOS.map((a) => a.icao).join(',')}`;
 
@@ -42,6 +43,7 @@ export default {
       case '/api/metar': return metar();
       case '/api/avioes': return avioes(url.searchParams);
       case '/api/espacos': return espacos(url.searchParams);
+      case '/api/espaco': return espaco(url.searchParams);
       default: return env.ASSETS.fetch(pedido);
     }
   },
