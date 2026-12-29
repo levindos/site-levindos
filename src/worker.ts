@@ -1,6 +1,8 @@
-// Pequeno servidor do site. Só responde a /api/metar; tudo o resto são os ficheiros estáticos de ./dist.
-// Existe porque o aviationweather.gov não deixa o browser pedir os METAR diretamente.
+// Pequeno servidor do site. Só responde a /api/*; tudo o resto são os ficheiros estáticos de ./dist.
+// Existe porque há fontes que não deixam o browser pedir-lhes os dados diretamente.
 import { AEROPORTOS } from './pages/aeroportos/_dados';
+import { avioes } from './pages/aviacao/_api-avioes';
+import { espacos } from './pages/aviacao/_api-espacos';
 
 const ORIGEM = `https://aviationweather.gov/api/data/metar?format=json&hours=3&ids=${AEROPORTOS.map((a) => a.icao).join(',')}`;
 
@@ -35,6 +37,12 @@ async function metar() {
 
 export default {
   fetch(pedido: Request, env: Env) {
-    return new URL(pedido.url).pathname === '/api/metar' ? metar() : env.ASSETS.fetch(pedido);
+    const url = new URL(pedido.url);
+    switch (url.pathname) {
+      case '/api/metar': return metar();
+      case '/api/avioes': return avioes(url.searchParams);
+      case '/api/espacos': return espacos(url.searchParams);
+      default: return env.ASSETS.fetch(pedido);
+    }
   },
 };

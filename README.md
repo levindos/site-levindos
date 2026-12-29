@@ -6,7 +6,7 @@ Site pessoal feito com [Astro](https://astro.build) + [Tailwind CSS](https://tai
 
 ```
 src/
-├─ worker.ts              ← servidor mínimo: só /api/metar (METAR para a página Aeroportos)
+├─ worker.ts              ← servidor mínimo: /api/metar (Aeroportos), /api/avioes e /api/espacos (Aviação)
 ├─ data/temas.ts          ← lista de temas (menu e página inicial leem daqui)
 ├─ layouts/Base.astro     ← esqueleto comum: cabeçalho, menu, rodapé
 ├─ components/            ← peças partilhadas
@@ -30,7 +30,7 @@ public/                   ← imagens e ícones
 | `npm run dev`     | Site local em `http://localhost:4321`      |
 | `npm run build`   | Gera o site final em `dist/`               |
 
-O `npm run dev` não serve `/api/metar`; para testar os METAR: `npm run build` e depois `npx wrangler dev`.
+O `npm run dev` não serve os endereços `/api/...`; para testar os METAR, o radar e os espaços aéreos: `npm run build` e depois `npx wrangler dev`.
 
 ## Publicação
 
