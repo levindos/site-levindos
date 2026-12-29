@@ -13,6 +13,8 @@ const FONTES: [nome: string, rss: string, cor: string][] = [
 const MIN = 60_000;
 const JANELA = 6 * 60 * MIN;   // só notícias das últimas 6 horas
 const MAXIMO = 60;
+const POR_JORNAL = 12;         // para um jornal que publica muito não abafar os outros
+const LETRAS = 400_000;        // há RSS com mais de 3 MB; as notícias recentes vêm no princípio
 const GUARDAR = 2 * MIN;
 
 export interface Noticia { fonte: string; cor: string; titulo: string; link: string; data: number }
@@ -105,6 +107,19 @@ export function semRepetidas(todas: Noticia[]) {
   return unicas.map((u) => u.n).reverse();
 }
 
+/** Lê só o princípio da resposta. */
+async function lerInicio(r: Response) {
+  const leitor = r.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let texto = '';
+  while (texto.length < LETRAS) {
+    const { done, value } = await leitor.read();
+    if (done) return texto;
+    texto += value;
+  }
+  void leitor.cancel().catch(() => {});
+  return texto;
+}
+
 async function pedirFonte([fonte, url, cor]: (typeof FONTES)[number]): Promise<Noticia[]> {
   const r = await fetch(url, {
     headers: { 'user-agent': 'Mozilla/5.0 (compatible; noticias-proxy/1.0)', accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.8' },
@@ -112,9 +127,11 @@ async function pedirFonte([fonte, url, cor]: (typeof FONTES)[number]): Promise<N
     cf: { cacheTtlByStatus: { '200-299': 120, '300-599': 0 }, cacheEverything: true },
   } as RequestInit);
   if (!r.ok) throw new Error(`erro ${r.status}`);
-  const xml = await r.text();
+  const xml = await lerInicio(r);
   if (!/<(rss|feed|rdf:RDF)\b/i.test(xml)) throw new Error('não é um RSS');
-  return lerFeed(xml).map((x) => ({ fonte, cor, ...x }));
+  const agora = Date.now();
+  return lerFeed(xml).filter((x) => x.data > agora - JANELA && x.data < agora + 5 * MIN)
+    .sort((a, b) => b.data - a.data).slice(0, POR_JORNAL).map((x) => ({ fonte, cor, ...x }));
 }
 
 let guardada: RespostaNoticias | null = null;
@@ -127,7 +144,7 @@ export async function noticias() {
     if (falharam.length === FONTES.length) {
       if (!guardada) return Response.json({ erro: 'Os jornais não responderam.' }, { status: 502, headers: { 'cache-control': 'no-store' } });
     } else {
-      const todas = res.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])).filter((n) => n.data > agora - JANELA && n.data < agora + 5 * MIN);
+      const todas = res.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
       guardada = { hora: agora, noticias: semRepetidas(todas).slice(0, MAXIMO), falharam };
     }
   }

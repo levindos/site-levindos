@@ -1,7 +1,6 @@
 ---
 // Faixa de notícias a passar no fundo do ecrã. Os dados vêm de /api/noticias (src/noticias/api.ts).
 ---
-<div class="h-10" aria-hidden="true"></div>
 <section id="ultima-hora" aria-label="Notícias de última hora"
   class="fixed inset-x-0 bottom-0 z-10 flex h-10 items-stretch whitespace-nowrap border-t border-slate-800 bg-slate-950 pb-[env(safe-area-inset-bottom)] box-content text-sm">
   <h2 class="flex shrink-0 items-center bg-red-700 px-3 text-xs font-bold tracking-wide text-white">ÚLTIMA HORA</h2>
@@ -11,6 +10,11 @@
   </div>
   <button data-pausa type="button" hidden class="w-10 shrink-0 cursor-pointer border-l border-slate-800 text-slate-400 hover:bg-slate-800 hover:text-white" aria-label="Parar as notícias">❚❚</button>
 </section>
+
+<style is:global>
+  /* espaço para a faixa não tapar o rodapé */
+  body:has(#ultima-hora) { padding-bottom: calc(2.5rem + env(safe-area-inset-bottom)); }
+</style>
 
 <script>
   import type { Noticia, RespostaNoticias } from '../noticias/api';
