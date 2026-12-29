@@ -2,6 +2,7 @@
 // Existe porque há fontes que não deixam o browser pedir-lhes os dados diretamente.
 import { noticias } from './noticias/api';
 import { AEROPORTOS } from './pages/aeroportos/_dados';
+import { atrasos } from './pages/aeroportos/_api-atrasos';
 import { avioes } from './pages/aviacao/_api-avioes';
 import { espacos } from './pages/aviacao/_api-espacos';
 import { espaco } from './pages/espaco/_api-espaco';
@@ -42,6 +43,7 @@ export default {
     const url = new URL(pedido.url);
     switch (url.pathname) {
       case '/api/metar': return metar();
+      case '/api/atrasos': return atrasos();
       case '/api/avioes': return avioes(url.searchParams);
       case '/api/espacos': return espacos(url.searchParams);
       case '/api/espaco': return espaco(url.searchParams);

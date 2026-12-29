@@ -16,8 +16,8 @@ export interface Nop { eventos: Evento[]; noticia: Noticia | null }
 
 // ── datas do GWT: milissegundos em base 64 ──
 const ALFABETO = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789$_';
-const deBase64 = (s: string) => [...s].reduce((n, c) => n * 64 + ALFABETO.indexOf(c), 0);
-function paraBase64(n: number) {
+export const deBase64 = (s: string) => [...s].reduce((n, c) => n * 64 + ALFABETO.indexOf(c), 0);
+export function paraBase64(n: number) {
   let s = '';
   do { s = ALFABETO[n % 64] + s; n = Math.floor(n / 64); } while (n);
   return s;
@@ -95,15 +95,18 @@ export function lerNoticia(resposta: string): Noticia | null {
   return corpo && datas.length ? { texto: semHtml(corpo).replace(/\s*NMOC Brussels\s*$/, ''), hora: Math.max(...datas) } : null;
 }
 
-export async function lerNop(): Promise<Nop> {
+type Pedir = (servico: string, assinatura: string, nome: string, metodo: string, tipos?: string[], valores?: string, modulo?: string) => Promise<string>;
+
+/** Abre uma sessão de visitante no portal. Também usado pelo mapa de atrasos dos aeroportos. */
+export async function abrirPortal(): Promise<{ rpc: Pedir; versao: string }> {
   const pedir = (url: string, opcoes: RequestInit = {}) => fetch(url, { ...opcoes, signal: AbortSignal.timeout(12_000) });
   const inicio = await pedir(BASE);
   const versao = (await inicio.text()).match(/PORTAL\.[\d.]+\d/)?.[0];
   if (!inicio.ok || !versao) throw new Error('portal indisponível');
   const cookies = inicio.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
-  const modulo = `${BASE}${versao}/gwt/MainPages/`;
 
-  const rpc = async (servico: string, assinatura: string, nome: string, metodo: string, tipos: string[] = [], valores = '0|') => {
+  const rpc: Pedir = async (servico, assinatura, nome, metodo, tipos = [], valores = '0|', pagina = 'MainPages') => {
+    const modulo = `${BASE}${versao}/gwt/${pagina}/`;
     const tabela = [modulo, assinatura, `${PACOTE}.${nome}`, metodo, ...tipos];
     const r = await pedir(modulo + servico, {
       method: 'POST',
@@ -118,6 +121,11 @@ export async function lerNop(): Promise<Nop> {
   };
 
   await rpc('mainpages', ASSINATURAS.sessao, 'mainpages.main.MainPageService', 'activatePortalSession');
+  return { rpc, versao };
+}
+
+export async function lerNop(): Promise<Nop> {
+  const { rpc } = await abrirPortal();
   const dia = 86_400_000, hoje = Math.floor(Date.now() / dia) * dia;
   const [eventos, noticias] = await Promise.all([
     rpc('networkevent', ASSINATURAS.eventos, 'networkevent.main.NetworkEventMainService', 'getEventsForCalendar',
