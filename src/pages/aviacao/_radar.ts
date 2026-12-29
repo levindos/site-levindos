@@ -63,6 +63,31 @@ const sentido = (a: Aviao) => (a.solo || a.subida === null || Math.abs(a.subida)
 
 const NS = 'http://www.w3.org/2000/svg';
 const marcas = new Map<string, SVGGElement>();
+
+// ── eco: cada avião acende quando a linha de varrimento passa por ele e vai esmorecendo até à volta seguinte ──
+const varrimento = $('varrimento');
+const ecos = new Map<string, { clarao: Animation; brilho: Animation }>();
+function criarEco(g: SVGGElement) {
+  const tempo = { duration: 6000, iterations: Infinity };      // a mesma volta de #varrimento, no CSS da página
+  return {
+    clarao: g.children[1].animate([{ opacity: 1 }, { opacity: 0, offset: 0.4 }, { opacity: 0 }], tempo),
+    brilho: g.children[2].animate([{ opacity: 1, fill: '#dcfce7' }, { opacity: 1, fill: '#4ade80', offset: 0.15 }, { opacity: 0.5, fill: '#4ade80' }], tempo),
+  };
+}
+/** Acerta o eco com a linha: começa no instante em que ela aponta para (x, y). */
+function acertarEco(hex: string, g: SVGGElement, x: number, y: number, fixo: boolean) {
+  const inicio = varrimento.getAnimations()[0]?.startTime;
+  let eco = ecos.get(hex);
+  if (typeof inicio !== 'number') {      // sem linha (menos movimento) não há eco
+    eco?.clarao.cancel(); eco?.brilho.cancel();
+    return;
+  }
+  if (!eco) ecos.set(hex, eco = criarEco(g));
+  const volta = (Math.atan2(x - LADO / 2, LADO / 2 - y) / (2 * Math.PI) + 1) % 1;
+  eco.clarao.startTime = inicio + (volta - 1) * 6000;
+  if (fixo) eco.brilho.cancel(); else eco.brilho.startTime = eco.clarao.startTime;
+}
+
 function desenharAvioes() {
   if (!centro) return;
   const vistos = new Set<string>(), camada = $<SVGGElement>('avioes');
@@ -73,19 +98,23 @@ function desenharAvioes() {
     if (!g) {
       g = document.createElementNS(NS, 'g');
       g.style.cursor = 'pointer';
-      g.innerHTML = '<circle r="26" fill="transparent"/><path stroke="#020617" stroke-width="2" d="M0-20 3-13V-5L19 5V9L3 4V13L8 17V20L0 18-8 20V17L-3 13V4L-19 9V5L-3-5V-13Z"/><text y="38" text-anchor="middle" font-size="20" fill="#f1f5f9" stroke="#020617" stroke-width="4" paint-order="stroke"></text>';
+      g.innerHTML = '<circle r="26" fill="transparent"/><circle r="44" fill="url(#clarao)" opacity="0" pointer-events="none"/><path stroke="#020617" stroke-width="2" d="M0-20 3-13V-5L19 5V9L3 4V13L8 17V20L0 18-8 20V17L-3 13V4L-19 9V5L-3-5V-13Z"/><text y="38" text-anchor="middle" font-size="20" fill="#bbf7d0" stroke="#020617" stroke-width="4" paint-order="stroke"></text>';
       g.addEventListener('click', () => escolher(a.hex));
       marcas.set(a.hex, g);
       camada.append(g);
     }
-    const [x, y] = posicao(estimar(a)), ativo = a.hex === escolhido;
+    const [x, y] = posicao(estimar(a)), ativo = a.hex === escolhido, alerta = !!EMERGENCIAS[a.squawk];
     g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
-    const forma = g.children[1] as SVGPathElement;
+    const forma = g.children[2] as SVGPathElement;
     forma.setAttribute('transform', `rotate(${a.rumo ?? 0}) scale(${ativo ? 1.5 : a.solo ? 0.7 : 1.1})`);
-    forma.setAttribute('fill', EMERGENCIAS[a.squawk] ? '#f87171' : ativo ? '#38bdf8' : a.solo ? '#94a3b8' : '#fde047');
-    g.children[2].textContent = ativo || (rotulos && !a.solo) ? nome(a) : '';
+    forma.setAttribute('fill', alerta ? '#f87171' : ativo ? '#38bdf8' : '#4ade80');
+    g.children[3].textContent = ativo || (rotulos && !a.solo) ? nome(a) : '';
+    acertarEco(a.hex, g, x, y, ativo || alerta);      // o escolhido e os alertas nunca esmorecem
   }
-  for (const [hex, g] of marcas) if (!vistos.has(hex)) { g.remove(); marcas.delete(hex); }
+  for (const [hex, g] of marcas) if (!vistos.has(hex)) {
+    ecos.get(hex)?.clarao.cancel(); ecos.get(hex)?.brilho.cancel(); ecos.delete(hex);
+    g.remove(); marcas.delete(hex);
+  }
 }
 
 function desenharFicha() {

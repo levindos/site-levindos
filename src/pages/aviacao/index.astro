@@ -70,6 +70,7 @@ function linhas(m: Modelo): [string, string, string?][] {
         <div id="mosaico" class="absolute inset-0 overflow-hidden" style="filter: invert(1) hue-rotate(180deg) brightness(.75) contrast(.9) saturate(.4)"></div>
         <div id="varrimento" class="pointer-events-none absolute inset-0 rounded-full" aria-hidden="true"></div>
         <svg id="radar" viewBox="0 0 1000 1000" class="absolute inset-0 size-full" role="img" aria-label="Radar dos aviões à volta; a lista está por baixo">
+          <defs><radialGradient id="clarao"><stop offset="0" stop-color="#86efac" stop-opacity=".9"/><stop offset="1" stop-color="#22c55e" stop-opacity="0"/></radialGradient></defs>
           <g id="grelha"></g><g id="avioes"></g>
         </svg>
         <a href="https://www.openstreetmap.org/copyright" class="absolute bottom-0 right-0 rounded-tl bg-slate-950/80 px-1.5 py-0.5 text-[11px] text-slate-300 hover:underline">© OpenStreetMap</a>
@@ -179,7 +180,8 @@ function linhas(m: Modelo): [string, string, string?][] {
 </script>
 
 <style>
-  /* Linha de varrimento do radar: uma volta a cada 6 segundos, com rasto. É só visual, não acompanha os pedidos. */
+  /* Linha de varrimento do radar: uma volta a cada 6 segundos, com rasto. É só visual, não acompanha os pedidos.
+     A duração repete-se em criarEco(), no _radar.ts. */
   #varrimento {
     background: conic-gradient(transparent 0turn 0.78turn, rgb(52 211 153 / 0.4) 0.996turn, rgb(167 243 208 / 0.95) 0.998turn 1turn);
     animation: varrer 6s linear infinite;
