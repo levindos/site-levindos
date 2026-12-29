@@ -4,7 +4,6 @@ const FONTES: [nome: string, rss: string, cor: string][] = [
   ['RTP', 'https://www.rtp.pt/noticias/rss', '#5aa9ff'],
   ['Observador', 'https://feeds.feedburner.com/obs-ultimas', '#ffb547'],
   ['CNN Portugal', 'https://cnnportugal.iol.pt/rss.xml', '#9fb4c8'],
-  ['Renascença', 'https://rr.pt/rssfeed-ultimas', '#ff7aa8'],
   ['N. ao Minuto', 'https://www.noticiasaominuto.com/rss/ultima-hora', '#c792ea'],
   ['Expresso', 'https://feeds.feedburner.com/expresso-geral', '#f78c6c'],
   ['ECO', 'https://eco.sapo.pt/feed/', '#33d1c4'],
@@ -72,7 +71,7 @@ const limpar = (t: string) => desentidade(semHtml(desentidade(semHtml(semCdata(t
 
 function campo(corpo: string, ...nomes: string[]) {
   for (const n of nomes) {
-    const m = new RegExp(`<(?:\\w+:)?${n}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?${n}>`, 'i').exec(corpo);
+    const m = new RegExp(`<(?:\\w+:)?${n}(?:\\s[^>]*)?(?<!/)>([\\s\\S]*?)</(?:\\w+:)?${n}>`, 'i').exec(corpo);
     if (m) return semCdata(m[1]).trim();
   }
   return '';
@@ -109,7 +108,8 @@ export function semRepetidas(todas: Noticia[]) {
 
 /** Lê só o princípio da resposta. */
 async function lerInicio(r: Response) {
-  const leitor = r.body!.pipeThrough(new TextDecoderStream()).getReader();
+  const letras = /charset=["']?([\w-]+)/i.exec(r.headers.get('content-type') ?? '')?.[1] ?? 'utf-8';   // o Negócios usa iso-8859-1
+  const leitor = r.body!.pipeThrough(new TextDecoderStream(letras)).getReader();
   let texto = '';
   while (texto.length < LETRAS) {
     const { done, value } = await leitor.read();
