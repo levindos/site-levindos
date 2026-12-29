@@ -1,5 +1,142 @@
 ---
 // Módulo: radio. Tudo o que é deste tema vive nesta pasta.
-import EmConstrucao from '../../components/EmConstrucao.astro';
+//   _dados.ts   → canais, frequências, usos e tons
+//   _procura.ts → procura nos quadros (corre no browser)
+import Base from '../../layouts/Base.astro';
+import { getTema } from '../../data/temas';
+import { VHF, PMR, CTCSS, DCS, CB, mhz } from './_dados';
+
+const tema = getTema('radio');
+const seccao = 'grupo mt-10 scroll-mt-16';
+const cartao = 'mt-4 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900';
+const cabeca = 'border-b border-slate-700 text-left text-sm text-slate-400 [&>th]:px-3 [&>th]:py-2 [&>th]:font-medium sm:[&>th]:px-4';
+const linha = 'border-b border-slate-800 last:border-0 [&>*]:px-3 [&>*]:py-2 sm:[&>*]:px-4';
+/** No telemóvel, cada canal do VHF ocupa duas linhas: canal e frequências em cima, uso por baixo. */
+const grelha = 'max-sm:grid max-sm:grid-cols-[4.5rem_1fr_1fr]';
+const num = 'whitespace-nowrap tabular-nums';
+const texto = 'mt-1 max-w-3xl text-slate-300';
+const tons = 'grid grid-cols-3 gap-x-4 sm:grid-cols-5 lg:grid-cols-8';
+const tom = 'flex items-baseline justify-between gap-2 border-b border-slate-800 py-1.5 tabular-nums';
+const cores = { socorro: 'bg-red-500/15', recreio: 'bg-sky-500/15' };
+const ligacao = 'hover:underline';
 ---
-<EmConstrucao slug="radio" />
+<Base titulo={tema.titulo} descricao={tema.descricao}>
+  <h1 class="text-3xl font-bold">{tema.icone} {tema.titulo}</h1>
+
+  <nav class="mt-4 flex flex-wrap gap-2" aria-label="Quadros desta página">
+    {[['vhf', 'VHF marítimo'], ['pmr', 'PMR446'], ['tons', 'Tons e subtons'], ['cb', 'CB']].map(([id, nome]) => (
+      <a href={`#${id}`} class="rounded-lg border border-slate-700 px-3 py-1.5 text-slate-200 hover:bg-slate-800">{nome}</a>
+    ))}
+  </nav>
+  <input id="procura" type="search" placeholder="Procurar canal, frequência ou uso" aria-label="Procurar canal, frequência ou uso"
+    class="mt-4 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-base sm:w-96" />
+  <p id="vazio" class="mt-6 text-slate-400" role="status" hidden>Nada corresponde à procura.</p>
+
+  <section id="vhf" class={seccao}>
+    <h2 class="text-2xl font-bold">VHF marítimo</h2>
+    <p class={texto}>Socorro no mar: canal 16, por voz. Os usos são os do plano nacional português.</p>
+    <div class={cartao}>
+      <table class="w-full max-sm:block [&>*]:max-sm:block">
+        <thead><tr class={`${cabeca} ${grelha}`}><th>Canal</th><th>Navio <span class="max-sm:hidden">(MHz)</span></th><th>Costa <span class="max-sm:hidden">(MHz)</span></th><th class="max-sm:hidden">Uso em Portugal</th></tr></thead>
+        <tbody>
+          {VHF.map((c) => {
+            const freqs = [...new Set([c.navio, c.costa].filter((f) => f !== null).map((f) => mhz(f)))];
+            return (
+              <tr class:list={[linha, grelha, c.destaque && cores[c.destaque]]}
+                data-n={c.canal.replace(/^0/, '')} data-f={freqs.join('|')} data-t={`${c.canal} ${c.uso}`}>
+                <th scope="row" class="whitespace-nowrap text-left font-bold">{c.canal}</th>
+                <td class={num}>{c.navio && mhz(c.navio)}</td>
+                <td class:list={[num, c.modo !== 'D' && 'text-slate-400']}>{c.modo === 'D' ? mhz(c.costa!) : c.modo === 'N' ? 'só navios' : 'a mesma'}</td>
+                <td class="text-slate-300 max-sm:col-span-3 max-sm:pt-0! max-sm:text-sm">{c.uso}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+    <p class="mt-3 max-w-3xl text-sm text-slate-400">Quando navio e costa têm frequências diferentes, o canal é duplex: o navio emite numa e ouve na outra. O plano é de 2002. Desde 2019, as regras internacionais destinam a dados as frequências de costa dos canais 27 e 28 (161,950 e 162,000 MHz) e preveem também dados nos canais 24 a 26 e 84 a 86.</p>
+  </section>
+
+  <section id="pmr" class={seccao}>
+    <h2 class="text-2xl font-bold">PMR446</h2>
+    <p class={texto}>Walkie-talkies de uso livre, em UHF. Os rádios mais antigos só têm os canais 1 a 8.</p>
+    <div class={cartao}>
+      <table class="w-full">
+        <thead><tr class={cabeca}><th>Canal</th><th>Frequência (MHz)</th><th class="w-full">Uso habitual, não oficial</th></tr></thead>
+        <tbody>
+          {PMR.map((c) => (
+            <tr class={linha} data-n={c.canal} data-f={mhz(c.f, 5)} data-t={`pmr446 ${c.uso}`}>
+              <th scope="row" class="text-left font-bold">{c.canal}</th>
+              <td class={num}>{mhz(c.f, 5)}</td>
+              <td class="text-slate-300">{c.uso}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="mt-3 max-w-3xl text-sm text-slate-400">Só rádios portáteis com antena integrada, sem repetidores. O limite tem sido de 500 mW; uma decisão europeia de 30 de outubro de 2026 sobe-o para 1 W, mas cada país tem de a adotar. Confirma na ANACOM antes de usar mais de 500 mW.</p>
+  </section>
+
+  <section id="tons" class={seccao}>
+    <h2 class="text-2xl font-bold">Tons e subtons do PMR446</h2>
+    <p class={texto}>Com um tom escolhido, o rádio só abre o som a quem emite no mesmo canal com o mesmo tom. Não torna a conversa privada: quem estiver sem tom ouve tudo.</p>
+    <div class={`grupo ${cartao} p-4`}>
+      <h3 class="font-semibold">Tons analógicos (CTCSS), em Hz</h3>
+      <ul class={`mt-2 ${tons}`}>
+        {CTCSS.map((hz, i) => (
+          <li class={tom} data-n={i + 1} data-f={mhz(hz, 1)} data-t="tom subtom ctcss"><span class="text-sm text-slate-400">{i + 1}</span><span>{mhz(hz, 1)}</span></li>
+        ))}
+      </ul>
+    </div>
+    <details id="dcs" class={`grupo group ${cartao}`}>
+      <summary class="flex cursor-pointer list-none items-center justify-between gap-3 p-4 hover:bg-slate-800/50 [&::-webkit-details-marker]:hidden">
+        <h3 class="font-semibold">Códigos digitais (DCS)</h3>
+        <span class="text-slate-500 transition-transform group-open:rotate-90" aria-hidden="true">›</span>
+      </summary>
+      <ul class={`px-4 pb-4 ${tons}`}>
+        {DCS.map((codigo, i) => (
+          <li class={tom} data-n={`${i + 39}|${codigo}`} data-f="" data-t="tom subtom codigo dcs"><span class="text-sm text-slate-400">{i + 39}</span><span>{codigo}</span></li>
+        ))}
+      </ul>
+    </details>
+    <p class="mt-3 max-w-3xl text-sm text-slate-400">O número pequeno é o que costuma aparecer no rádio; 0 é sem tom. A numeração muda entre marcas, sobretudo nos DCS: entre rádios diferentes, compara o valor em Hz ou o código, não o número.</p>
+  </section>
+
+  <section id="cb" class={seccao}>
+    <h2 class="text-2xl font-bold">CB, banda do cidadão</h2>
+    <p class={texto}>40 canais em 27 MHz, sem licença nem registo desde 2017.</p>
+    <div class={cartao}>
+      <table class="w-full">
+        <thead><tr class={cabeca}><th>Canal</th><th>Frequência (MHz)</th><th class="w-full">Uso</th></tr></thead>
+        <tbody>
+          {CB.map((c) => (
+            <tr class:list={[linha, c.canal === 9 && cores.socorro, c.canal === 11 && cores.recreio]} data-n={c.canal} data-f={mhz(c.f)} data-t={`cb ${c.uso}`}>
+              <th scope="row" class="text-left font-bold">{c.canal}</th>
+              <td class={num}>{mhz(c.f)}</td>
+              <td class="text-slate-300">{c.uso}{c.oficial && <span class="text-slate-400"> (oficial)</span>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="mt-3 max-w-3xl text-sm text-slate-400">Potência máxima: 4 W em AM e FM, 12 W de pico em SSB. Só os usos dos canais 9 e 11 são oficiais; os outros são costume e mudam. O canal 23 está mesmo acima do 24 e do 25 em frequência.</p>
+  </section>
+
+  <div class="mt-8 grid gap-2 text-xs text-slate-500">
+    <p>Página de consulta. Emitir em VHF marítimo exige estação licenciada e operador habilitado, exceto em perigo.</p>
+    <p>
+      Fontes: <a class={ligacao} href="https://avela.pt/wp-content/uploads/2021/05/Servico-movel-maritimo-Plano-Nacional-de-Comunicacoes-VHF.pdf">plano nacional de comunicações em VHF</a> (Portaria n.º 630/2002),{" "}
+      <a class={ligacao} href="https://elaborate.uca.es/wp-content/uploads/2019/06/canales_VHF.pdf">apêndice 18 da UIT</a>,{" "}
+      <a class={ligacao} href="https://docdb.cept.org/document/448">decisão europeia do PMR446</a>,{" "}
+      <a class={ligacao} href="https://en.wikipedia.org/wiki/PMR446">Wikipédia</a> (numeração dos tons),{" "}
+      <a class={ligacao} href="https://www.radiocb.com/main/CB/leis/default.htm">regras da CB da ANACOM, em radiocb.com</a>. Usos por costume:{" "}
+      <a class={ligacao} href="https://aprosoc.pt/blog/2023/05/27/qap-lista-de-utilizacao-conhecida-de-canais-pmr446-e-banda-do-cidadao/">APROSOC</a>,{" "}
+      <a class={ligacao} href="https://macanudos.org/qap-listagem-de-canais-em-uso-cb/">Macanudos</a> e{" "}
+      <a class={ligacao} href="https://plano333.pt/">Plano 3-3-3</a>. Consultadas em dezembro de 2026.
+    </p>
+  </div>
+</Base>
+
+<script>
+  import './_procura';
+</script>
